@@ -1,37 +1,58 @@
+// app/login.tsx
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
+import { Picker } from "@react-native-picker/picker";
 import { useRouter } from "expo-router";
 
-export default function Login() {
-  const router = useRouter();
+export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("student");
+  const router = useRouter();
 
   const handleLogin = () => {
-    if (email === "student@biher.com" && password === "123456") {
-      router.replace("/(tabs)"); // Navigate to Tabs after login
-    } else {
-      Alert.alert("Invalid Credentials", "Please check your email or password!");
+    if (role === "student") {
+      router.push("/studentDashboard");
+    } else if (role === "faculty") {
+      router.push("/facultyDashboard");
+    } else if (role === "hod") {
+      router.push("/hodDashboard"); // Make sure 'app/hodDashboard.tsx' exists for this route
     }
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>BIHER Student Login</Text>
+      <Text style={styles.title}>Student & Teacher Performance Tracker</Text>
+
       <TextInput
         style={styles.input}
-        placeholder="Email"
+        placeholder="Email / Roll No"
+        placeholderTextColor="#aaa"
         value={email}
         onChangeText={setEmail}
-        keyboardType="email-address"
       />
+
       <TextInput
         style={styles.input}
         placeholder="Password"
+        placeholderTextColor="#aaa"
+        secureTextEntry
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
       />
+
+      <View style={styles.pickerWrapper}>
+        <Picker
+          selectedValue={role}
+          onValueChange={(itemValue) => setRole(itemValue)}
+          style={styles.picker}
+        >
+          <Picker.Item label="Student" value="student" />
+          <Picker.Item label="Faculty" value="faculty" />
+          <Picker.Item label="HOD / Admin" value="hod" />
+        </Picker>
+      </View>
+
       <TouchableOpacity style={styles.button} onPress={handleLogin}>
         <Text style={styles.buttonText}>Login</Text>
       </TouchableOpacity>
@@ -42,37 +63,49 @@ export default function Login() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
+    backgroundColor: "#f4f6fa",
     alignItems: "center",
-    backgroundColor: "#fff",
+    justifyContent: "center",
     padding: 20,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#007AFF",
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 30,
+    color: "#2c3e50",
+    textAlign: "center",
   },
   input: {
-    width: "90%",
-    height: 50,
-    borderColor: "#ccc",
-    borderWidth: 1,
-    marginBottom: 15,
+    width: "100%",
+    backgroundColor: "#fff",
+    padding: 12,
     borderRadius: 10,
-    paddingHorizontal: 10,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: "#ddd",
+  },
+  pickerWrapper: {
+    width: "100%",
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: "#ddd",
+  },
+  picker: {
+    width: "100%",
+    height: 50,
   },
   button: {
-    width: "90%",
-    height: 50,
-    backgroundColor: "#007AFF",
-    justifyContent: "center",
-    alignItems: "center",
+    width: "100%",
+    backgroundColor: "#2c3e50",
+    padding: 15,
     borderRadius: 10,
+    alignItems: "center",
   },
   buttonText: {
     color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });
