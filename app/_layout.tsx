@@ -1,42 +1,15 @@
-import { Tabs } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { Drawer } from "expo-router/drawer";
 
-export default function TabsLayout() {
+export default function Layout() {
   return (
-    <Tabs
+    <Drawer
       screenOptions={{
         headerShown: true,
-        tabBarActiveTintColor: "#007AFF",
-        tabBarInactiveTintColor: "gray",
+        drawerStyle: { backgroundColor: "#f0f2f5", width: 250 },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings" size={size} color={color} />
-          ),
-        }}
-      />
-    </Tabs>
+      <Drawer.Screen name="dashboard" options={{ title: "Dashboard" }} />
+    </Drawer>
   );
 }

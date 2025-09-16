@@ -1,47 +1,173 @@
-// app/studentDashboard.tsx
-import React from "react";
-import { View, Text, StyleSheet, FlatList } from "react-native";
+import React, { useState } from "react";
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Dimensions } from "react-native";
+import { LineChart } from "react-native-chart-kit";
 
-const subjects = [
-  { id: "1", name: "Digital Image Processing", faculty: "Dr. A. Kumaravel", marks: 80, grade: "A" },
-  { id: "2", name: "Machine Learning", faculty: "Dr. P. Vasuki", marks: 45, grade: "P" },
-  { id: "3", name: "Blockchain Technology", faculty: "Dr. R. Yogeshrajkumar", marks: 72, grade: "B" },
-  { id: "4", name: "Road Safety", faculty: "Dr. M. Hemapriya", marks: 65, grade: "C" },
-];
+const sidebarWidth = 150;
+const screenWidth = Dimensions.get("window").width - sidebarWidth;
+
+const SubjectCard = ({ subject }: any) => (
+  <View style={styles.subjectCard}>
+    <Text style={{ fontWeight: "bold" }}>{subject.name}</Text>
+    <Text>CA1: {subject.ca1}, CA2: {subject.ca2}, CA3: {subject.ca3}</Text>
+    <Text>Assignment: {subject.assignment}</Text>
+    <Text>Internal: {subject.internal}, Marks: {subject.semMarks}, Grade: {subject.grade}</Text>
+  </View>
+);
+
+type SidebarOption = "Semester" | "Overall" | "Backlogs";
 
 export default function StudentDashboard() {
+  const [sidebarOption, setSidebarOption] = useState<SidebarOption>("Semester");
+  const [showSemesters, setShowSemesters] = useState(false);
+  const [selectedSemester, setSelectedSemester] = useState<number | null>(null);
+
+  const studentInfo = { name: "Jane Doe", rollNo: "BT2025101", department: "IT" };
+
+  const semesters = Array.from({ length: 8 }, (_, semIdx) => {
+    const subjects = Array.from({ length: 5 }, (_, subjIdx) => {
+      const ca1 = Math.floor(Math.random() * 21);
+      const ca2 = Math.floor(Math.random() * 21);
+      const ca3 = Math.floor(Math.random() * 21);
+      const assignment = Math.floor(Math.random() * 11);
+      const internal = ca1 + ca2 + ca3 + assignment;
+      const semMarks = Math.floor(Math.random() * 101);
+      const credits = 4;
+      const grade =
+        semMarks >= 90 ? "A+" :
+        semMarks >= 80 ? "A" :
+        semMarks >= 70 ? "B+" :
+        semMarks >= 60 ? "B" :
+        semMarks >= 50 ? "C" : "F";
+      return { name: `Subject ${subjIdx + 1}`, ca1, ca2, ca3, assignment, internal, semMarks, credits, grade, backlog: semMarks < 50 };
+    });
+    const totalCredits = subjects.reduce((sum, s) => sum + s.credits, 0);
+    const obtainedCredits = subjects.reduce((sum, s) => sum + (s.semMarks >= 50 ? s.credits : 0), 0);
+    const backlogs = subjects.filter(s => s.backlog).map(s => s.name);
+    const cgpa = subjects.reduce((sum, s) => sum + s.semMarks / 20, 0) / subjects.length;
+    return { sem: `Semester ${semIdx + 1}`, subjects, totalCredits, obtainedCredits, backlogs, cgpa };
+  });
+
+  const overallCGPA = semesters.map(s => s.cgpa);
+  const totalCredits = semesters.reduce((sum, s) => sum + s.totalCredits, 0);
+  const obtainedCredits = semesters.reduce((sum, s) => sum + s.obtainedCredits, 0);
+
+  const allBacklogs = semesters
+    .map(s => ({ sem: s.sem, subjects: s.subjects.filter(sub => sub.backlog) }))
+    .filter(s => s.subjects.length > 0);
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Student Dashboard</Text>
-      <FlatList
-        data={subjects}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.subject}>{item.name}</Text>
-            <Text style={styles.faculty}>Faculty: {item.faculty}</Text>
-            <Text style={styles.details}>Marks: {item.marks} | Grade: {item.grade}</Text>
+      {/* Sidebar */}
+      <View style={styles.sidebar}>
+        <Text style={styles.sidebarTitle}>{studentInfo.name}</Text>
+        <Text>Roll No: {studentInfo.rollNo}</Text>
+        <Text>Dept: {studentInfo.department}</Text>
+
+        <TouchableOpacity
+          onPress={() => {
+            setSidebarOption("Semester");
+            setShowSemesters(prev => !prev);
+          }}
+          style={styles.sidebarBtn}
+        >
+          <Text style={sidebarOption === "Semester" ? styles.sidebarBtnActiveText : styles.sidebarBtnText}>
+            Semester
+          </Text>
+        </TouchableOpacity>
+
+        {sidebarOption === "Semester" && showSemesters && semesters.map((s, i) => (
+          <TouchableOpacity key={i} onPress={() => {
+            setSelectedSemester(i);
+            setShowSemesters(false); // hide semester list after selection
+          }}>
+            <Text style={styles.semTitle}>{s.sem}</Text>
+          </TouchableOpacity>
+        ))}
+
+        <TouchableOpacity onPress={() => setSidebarOption("Overall")} style={styles.sidebarBtn}>
+          <Text style={sidebarOption === "Overall" ? styles.sidebarBtnActiveText : styles.sidebarBtnText}>Overall Performance</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => setSidebarOption("Backlogs")} style={styles.sidebarBtn}>
+          <Text style={sidebarOption === "Backlogs" ? styles.sidebarBtnActiveText : styles.sidebarBtnText}>Backlogs</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Main Content */}
+      <ScrollView style={styles.mainContent}>
+        {sidebarOption === "Semester" && selectedSemester !== null && (
+          <View>
+            <Text style={styles.chartTitle}>{semesters[selectedSemester].sem}</Text>
+            {semesters[selectedSemester].subjects.map((subj, idx) => (
+              <SubjectCard key={idx} subject={subj} />
+            ))}
+            <Text>Total Credits: {semesters[selectedSemester].totalCredits}</Text>
+            <Text>Obtained Credits: {semesters[selectedSemester].obtainedCredits}</Text>
           </View>
         )}
-      />
+
+        {sidebarOption === "Overall" && (
+          <View>
+            <Text style={styles.chartTitle}>Overall CGPA (Semester-wise)</Text>
+            <Text style={{ textAlign: "center", marginBottom: 5 }}>
+              Total Credits / Credits Obtained: {obtainedCredits} / {totalCredits}
+            </Text>
+            <LineChart
+              data={{
+                labels: semesters.map(s => s.sem),
+                datasets: [{ data: overallCGPA }],
+              }}
+              width={screenWidth}
+              height={250}
+              yAxisLabel=""
+              yAxisSuffix=""
+              chartConfig={{
+                backgroundColor: "#fff",
+                backgroundGradientFrom: "#fff",
+                backgroundGradientTo: "#fff",
+                decimalPlaces: 2,
+                color: (opacity = 1) => `rgba(0,123,255,${opacity})`,
+                labelColor: (opacity = 1) => `rgba(0,0,0,${opacity})`,
+                style: { borderRadius: 12 },
+                propsForDots: { r: "6", strokeWidth: "2", stroke: "#007bff" },
+              }}
+              style={{ marginVertical: 8, borderRadius: 12 }}
+            />
+          </View>
+        )}
+
+        {sidebarOption === "Backlogs" && (
+          <>
+            {allBacklogs.length === 0 ? (
+              <Text style={{ color: "green", fontWeight: "bold", fontSize: 16 }}>No Backlogs!</Text>
+            ) : (
+              allBacklogs.map((s, idx) => (
+                <View key={idx} style={{ marginBottom: 10 }}>
+                  <Text style={{ fontWeight: "bold", fontSize: 16 }}>{s.sem}</Text>
+                  {s.subjects.map((subj, i) => (
+                    <Text key={i} style={{ color: "red", marginLeft: 10 }}>
+                      {subj.name} (Marks: {subj.semMarks}, Grade: {subj.grade})
+                    </Text>
+                  ))}
+                </View>
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f4f6fa", padding: 20 },
-  title: { fontSize: 22, fontWeight: "700", marginBottom: 20, textAlign: "center", color: "#2c3e50" },
-  card: {
-    backgroundColor: "#fff",
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 15,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  subject: { fontSize: 18, fontWeight: "600", color: "#34495e" },
-  faculty: { fontSize: 14, color: "#7f8c8d", marginTop: 5 },
-  details: { fontSize: 14, marginTop: 8, color: "#2c3e50" },
+  container: { flex: 1, flexDirection: "row", backgroundColor: "#f0f2f5" },
+  sidebar: { width: sidebarWidth, backgroundColor: "#fff", padding: 10, borderRightWidth: 1, borderColor: "#ccc" },
+  sidebarTitle: { fontWeight: "bold", fontSize: 16, marginBottom: 5 },
+  sidebarBtn: { paddingVertical: 8, marginTop: 10 },
+  sidebarBtnText: { fontSize: 14, color: "#333" },
+  sidebarBtnActiveText: { fontSize: 14, color: "#007bff", fontWeight: "bold" },
+  semTitle: { fontSize: 14, fontWeight: "bold", marginLeft: 5, paddingVertical: 4 },
+  mainContent: { flex: 1, padding: 10 },
+  chartTitle: { fontSize: 16, fontWeight: "bold", textAlign: "center", marginBottom: 5 },
+  subjectCard: { marginLeft: 10, padding: 5, backgroundColor: "#e8f0fe", borderRadius: 6, marginVertical: 2 },
 });
