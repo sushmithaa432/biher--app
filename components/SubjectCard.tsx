@@ -1,42 +1,44 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 
-interface SubjectCardProps {
+type Subject = {
   name: string;
-  marks: number;
-  grade: string;
-}
+  ca1: number;
+  ca2: number;
+  ca3: number;
+  assignment: number;
+  internal: number;
+  semMarks: number;
+  credits: number;
+  backlogs: number;
+};
 
-export default function SubjectCard({ name, marks, grade }: SubjectCardProps) {
+type SubjectCardProps = {
+  subject: Subject;
+};
+
+export default function SubjectCard({ subject }: SubjectCardProps) {
   return (
     <View style={styles.card}>
-      <Text style={styles.name}>{name}</Text>
-      <Text style={styles.details}>Marks: {marks}</Text>
-      <Text style={styles.details}>Grade: {grade}</Text>
+      <Text style={styles.title}>{subject.name}</Text>
+      <Text>CA1: {subject.ca1}</Text>
+      <Text>CA2: {subject.ca2}</Text>
+      <Text>CA3: {subject.ca3}</Text>
+      <Text>Assignment: {subject.assignment}</Text>
+      <Text>Internal: {subject.internal}</Text>
+      <Text>Sem Marks: {subject.semMarks}</Text>
+      <Text>Credits: {subject.credits}</Text>
+      <Text>Backlogs: {subject.backlogs}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#f8f9fa",
-    padding: 12,
+    padding: 15,
+    marginVertical: 10,
+    backgroundColor: "#eee",
     borderRadius: 8,
-    marginBottom: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
   },
-  name: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#007bff",
-  },
-  details: {
-    fontSize: 14,
-    color: "#333",
-    marginTop: 2,
-  },
+  title: { fontSize: 18, fontWeight: "bold" },
 });
