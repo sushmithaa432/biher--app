@@ -54,7 +54,7 @@ export default function LoginScreen() {
   return (
     <View style={styles.container}>
       {/* Logo */}
-      <Image source={require("../assets/clg-logo.jpg")} style={styles.logo} />
+      <Image source={require("../assets/clg_logo.jpg")} resizeMode={'cover'} />
 
       <Text style={styles.title}>Login</Text>
 
