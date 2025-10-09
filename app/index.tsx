@@ -47,7 +47,7 @@ export default function LoginScreen() {
     if (user.username === "faculty") {
       router.push("/facultyDashboard");
     } else if (user.username === "student") {
-      router.push("/studentDashboard");
+      router.push("/studentdashboard/studentDashboard");
     }
   };
 
@@ -56,7 +56,6 @@ export default function LoginScreen() {
       {/* Logo */}
       <Image source={require("../assets/clg_logo.jpg")} resizeMode={'cover'} />
 
-      <Text style={styles.title}>Login</Text>
 
       {/* Username Input */}
       <TextInput
@@ -125,28 +124,28 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   input: {
-    width: "100%",
+    width: "60%",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
-    padding: 12,
+    padding: 15,
     marginBottom: 10,
     fontSize: 16,
     color: "#000",
     backgroundColor: "#f9f9f9",
   },
   dropdown: {
-    width: "100%",
+    width: "60%",
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
-    marginBottom: 10,
+    marginBottom: 12,
     maxHeight: 120,
   },
   dropdownItem: {
-    padding: 12,
-    borderBottomWidth: 1,
+    padding: 18.4,
+    borderBottomWidth: 1.5,
     borderBottomColor: "#eee",
   },
   dropdownText: {
@@ -154,15 +153,15 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   button: {
-    width: "100%",
+    width: "20%",
     backgroundColor: "#007AFF",
-    padding: 15,
-    borderRadius: 8,
+    padding: 16,
+    borderRadius: 12,
     alignItems: "center",
   },
   buttonText: {
     color: "#fff",
     fontWeight: "bold",
-    fontSize: 16,
+    fontSize: 20,
   },
 });
