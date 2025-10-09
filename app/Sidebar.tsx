@@ -29,7 +29,7 @@ interface SidebarProps {
   slideAnim: Animated.Value;
   semesters: { sem: string }[];
   selectedSem: number | null;
-  setSelectedSem: (idx: number) => void;
+  setSelectedSem: (idx: number | null) => void;
   handleLogout: () => void;
   closeSidebar: () => void;
 }
