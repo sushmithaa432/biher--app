@@ -1,7 +1,6 @@
-import { StyleSheet, Dimensions } from "react-native";
+import { StyleSheet } from "react-native";
 
-const sidebarWidth = 250;
-const screenHeight = Dimensions.get("window").height;
+const sidebarWidth = 200;
 
 export const styles = StyleSheet.create({
   menuBtn: { padding: 5 },
