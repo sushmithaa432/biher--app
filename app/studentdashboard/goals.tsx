@@ -28,6 +28,7 @@ export default function WeeklyGoalsProfessional() {
   const [celebrate, setCelebrate] = useState(false);
   const [stars, setStars] = useState<Star[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+
   const confettiAnim = useRef<LottieView>(null);
 
   const dateKey = (date: Date) => date.toISOString().split("T")[0];
@@ -54,14 +55,13 @@ export default function WeeklyGoalsProfessional() {
 
   // Initialize stars
   useEffect(() => {
-    const n = dayGoals.length;
-    if (n <= 1) {
+    if (dayGoals.length <= 1) {
       setStars([]);
       return;
     }
-    const step = 1 / n;
+    const step = 1 / dayGoals.length;
     const newStars: Star[] = [];
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < dayGoals.length; i++) {
       newStars.push({
         position: step * i,
         completed: dayGoals[i - 1]?.completed || false,
@@ -113,7 +113,8 @@ export default function WeeklyGoalsProfessional() {
   const addGoal = () => {
     if (!newGoal.trim()) return;
     const goal: Goal = { id: Date.now().toString(), title: newGoal.trim(), completed: false };
-    setGoals({ ...goals, [dateKey(selectedDate)]: [goal, ...(dayGoals || [])] });
+    const updated = [goal, ...(dayGoals || [])];
+    setGoals({ ...goals, [dateKey(selectedDate)]: updated });
     setNewGoal("");
   };
 
@@ -121,6 +122,7 @@ export default function WeeklyGoalsProfessional() {
     const updatedGoals = dayGoals.map((g) => (g.id === id ? { ...g, completed: !g.completed } : g));
     setGoals({ ...goals, [dateKey(selectedDate)]: updatedGoals });
 
+    // Update star
     const completedIndex = updatedGoals.findIndex((g) => g.id === id && g.completed);
     if (completedIndex !== -1 && stars[completedIndex]) {
       stars[completedIndex].completed = true;
@@ -131,10 +133,9 @@ export default function WeeklyGoalsProfessional() {
       setStars([...stars]);
     }
 
+    // Celebrate if all goals completed today
     const isToday = dateKey(selectedDate) === dateKey(new Date());
     if (isToday && updatedGoals.every((g) => g.completed) && updatedGoals.length > 0) {
-      confettiAnim.current?.reset();
-      confettiAnim.current?.play();
       setCelebrate(true);
     }
   };
@@ -142,7 +143,7 @@ export default function WeeklyGoalsProfessional() {
   const startEditing = (id: string) => setEditingId(id);
   const stopEditing = () => setEditingId(null);
 
-  // Determine motivational message
+  // Motivational text
   let motivateText = "";
   if (totalCount > 0 && dateKey(selectedDate) === dateKey(new Date())) {
     if (completedCount === totalCount) {
@@ -154,9 +155,19 @@ export default function WeeklyGoalsProfessional() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={[styles.confettiOverlay, { opacity: celebrate ? 1 : 0 }]} pointerEvents="none">
-        <LottieView ref={confettiAnim} source={require("../../assets/Confetti.json")} loop={false} style={{ width: "100%", height: "100%" }} />
-      </View>
+      {/* Confetti */}
+      {celebrate && (
+        <View style={styles.confettiOverlay} pointerEvents="none">
+          <LottieView
+            ref={confettiAnim}
+            source={require("../../assets/Confetti.json")}
+            autoPlay
+            loop={false}
+            onAnimationFinish={() => setCelebrate(false)}
+            style={{ width: "100%", height: "100%" }}
+          />
+        </View>
+      )}
 
       <ScrollView style={styles.container}>
         {/* Week Window */}
@@ -266,27 +277,27 @@ export default function WeeklyGoalsProfessional() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#f0f4f7" },
-  dayTab: { padding: 10, borderRadius: 20, borderWidth: 1, borderColor: "#ccc", width: 80, marginHorizontal: 5, alignItems: "center" },
+  dayTab: { padding: 10, borderRadius: 20, borderWidth: 1, borderColor: "#ccc", width: 150, marginHorizontal: 45, alignItems: "center" },
   selectedDay: { backgroundColor: "#673ab7" },
   dayText: { fontWeight: "bold", color: "#000" },
   selectedDayText: { color: "#fff" },
   dateText: { fontSize: 12, color: "#555" },
 
-  progressContainer: { marginBottom: 20, alignItems: "center" },
-  progressBarBackground: { width: "100%", height: 19, backgroundColor: "#ddd", borderRadius: 12, overflow: "hidden", position: "relative" },
+  progressContainer: { marginBottom: 30, marginTop:15, alignItems: "center", marginHorizontal: 30  },
+  progressBarBackground: { width: "100%", height: 19, backgroundColor: "#ddd", borderRadius: 12, overflow: "hidden", position: "relative", marginHorizontal: 30 },
   progressBarFill: { height: "100%", backgroundColor: "green", borderRadius: 12 },
 
   inputRow: { flexDirection: "row", alignItems: "center", marginBottom: 15 },
-  input: { flex: 1, borderWidth: 1, borderColor: "#ccc", borderRadius: 12, padding: 10, backgroundColor: "#fff" },
-  addBtn: { backgroundColor: "#673ab7", padding: 10, borderRadius: 12, marginLeft: 5 },
-  addBtnText: { color: "#fff", fontWeight: "bold" },
+  input: { flex: 1, borderWidth: 1, borderColor: "#ccc", borderRadius: 12, padding: 10, backgroundColor: "#fff" , marginHorizontal: 30},
+  addBtn: { backgroundColor: "#673ab7", padding: 10, borderRadius: 12, marginLeft: 5 , marginHorizontal: 30},
+  addBtnText: { color: "#fff", fontWeight: "bold", marginHorizontal: 30 },
 
-  goalCard: { backgroundColor: "#fff", padding: 12, borderRadius: 12, marginVertical: 6, elevation: 2 },
-  goalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  goalText: { fontSize: 16, fontWeight: "500" },
-  deleteBtn: { backgroundColor: "tomato", justifyContent: "center", alignItems: "center", width: 80, borderRadius: 15, marginVertical: 6 },
+  goalCard: { backgroundColor: "#fff", padding: 12, borderRadius: 12, marginVertical: 6, elevation: 2, marginHorizontal: 30 },
+  goalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginHorizontal: 30 },
+  goalText: { fontSize: 16, fontWeight: "500", marginHorizontal: 30 },
+  deleteBtn: { backgroundColor: "tomato", justifyContent: "center", alignItems: "center", width: 80, borderRadius: 15, marginVertical: 6, marginHorizontal: 30},
 
-  confettiOverlay: { position: "absolute", top: 0, left: 0, width: screenWidth, height: screenHeight, zIndex: 999 },
+  confettiOverlay: { position: "absolute", top: 0, left: 0, width: 1500, height: 1000, zIndex: 999, marginHorizontal: 30 },
 
-  motivateText: { fontSize: 16, fontWeight: "bold", color: "#673ab7", marginBottom: 10 },
+  motivateText: { fontSize: 16, fontWeight: "bold", color: "#673ab7", marginBottom: 10, marginTop: 20, marginHorizontal: 30},
 });

@@ -1,16 +1,5 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Image,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from "react-native";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, FlatList } from "react-native";
 import { Stack, useRouter } from "expo-router";
 
 const users = [
@@ -25,6 +14,7 @@ export default function LoginScreen() {
   const [filteredUsers, setFilteredUsers] = useState<string[]>([]);
 
   const handleFocus = () => {
+    // show all usernames when box focused
     setFilteredUsers(users.map((u) => u.username));
   };
 
@@ -46,9 +36,7 @@ export default function LoginScreen() {
   };
 
   const handleLogin = () => {
-    const user = users.find(
-      (u) => u.username === username && u.password === password
-    );
+    const user = users.find((u) => u.username === username && u.password === password);
 
     if (!user) {
       alert("Invalid username or password");
@@ -64,122 +52,96 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.container}>
-          {/* Logo */}
-          <Image
-            source={require("../assets/clg_logo.jpg")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
+    <View style={styles.container}>
+      {/* Logo */}
+      <Image source={require("../assets/clg_logo.jpg")} resizeMode={'cover'} />
 
-          {/* Title */}
-          <Text style={styles.title}>Login</Text>
 
-          {/* Username Input */}
-          <TextInput
-            style={styles.input}
-            placeholder="Username"
-            placeholderTextColor="#888"
-            value={username}
-            onChangeText={handleUsernameChange}
-            onFocus={handleFocus}
-          />
+      {/* Username Input */}
+      <TextInput
+        style={styles.input}
+        placeholder="Username"
+        placeholderTextColor="#888"
+        value={username}
+        onChangeText={handleUsernameChange}
+        onFocus={handleFocus}
+      />
 
-          {/* Suggestions */}
-          {filteredUsers.length > 0 && (
-            <FlatList
-              data={filteredUsers}
-              keyExtractor={(item) => item}
-              style={styles.dropdown}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => selectSuggestion(item)}
-                  style={styles.dropdownItem}
-                >
-                  <Text style={styles.dropdownText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
+      {/* Suggestions Dropdown */}
+      {filteredUsers.length > 0 && (
+        <FlatList
+          data={filteredUsers}
+          keyExtractor={(item) => item}
+          style={styles.dropdown}
+          renderItem={({ item }) => (
+            <TouchableOpacity onPress={() => selectSuggestion(item)} style={styles.dropdownItem}>
+              <Text style={styles.dropdownText}>{item}</Text>
+            </TouchableOpacity>
           )}
+        />
+      )}
 
-          {/* Password Input */}
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            placeholderTextColor="#888"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-          />
+      {/* Password Input */}
+      <TextInput
+        style={styles.input}
+        placeholder="Password"
+        placeholderTextColor="#888"
+        secureTextEntry
+        value={password}
+        onChangeText={setPassword}
+      />
 
-          {/* Login Button */}
-          <TouchableOpacity style={styles.button} onPress={handleLogin}>
-            <Text style={styles.buttonText}>Login</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {/* Login Button */}
+      <TouchableOpacity style={styles.button} onPress={handleLogin}>
+        <Text style={styles.buttonText}>Login</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
-export function LoginScreenLayout() {
-  return <Stack.Screen options={{ headerShown: false }} />;
-}
-
 const styles = StyleSheet.create({
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    backgroundColor: "#fff",
-  },
   container: {
-    alignItems: "center",
+    flex: 1,
     backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
   },
   logo: {
-    width: 100,
-    height: 100,
-    marginBottom: 20,
+    width: 120,
+    height: 120,
+    resizeMode: "contain",
+    marginBottom: 30,
   },
   title: {
     fontSize: 24,
     fontWeight: "bold",
     marginBottom: 20,
-    color: "#000",
+    color: "#333",
   },
   input: {
-    width: "100%",
+    width: "60%",
     borderWidth: 1,
     borderColor: "#ccc",
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    marginBottom: 12,
+    borderRadius: 8,
+    padding: 15,
+    marginBottom: 10,
     fontSize: 16,
-    backgroundColor: "#f9f9f9",
     color: "#000",
+    backgroundColor: "#f9f9f9",
   },
   dropdown: {
-    width: "100%",
+    width: "60%",
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#ccc",
-    borderRadius: 10,
-    marginBottom: 10,
+    borderRadius: 8,
+    marginBottom: 12,
     maxHeight: 120,
   },
   dropdownItem: {
-    padding: 12,
-    borderBottomWidth: 1,
+    padding: 18.4,
+    borderBottomWidth: 1.5,
     borderBottomColor: "#eee",
   },
   dropdownText: {
@@ -187,16 +149,15 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   button: {
-    width: "100%",
+    width: "20%",
     backgroundColor: "#007AFF",
-    paddingVertical: 14,
-    borderRadius: 10,
+    padding: 16,
+    borderRadius: 12,
     alignItems: "center",
-    marginTop: 10,
   },
   buttonText: {
     color: "#fff",
     fontWeight: "bold",
-    fontSize: 18,
+    fontSize: 20,
   },
 });
