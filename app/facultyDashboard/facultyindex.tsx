@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import Sidebar from "../facultyDashboard/sidebar"; // ✅ Sidebar import is correct
+import Sidebar from "./sidebar"; // ✅ Sidebar import is correct
 
 // 🧑‍🏫 Dummy faculty data
 const facultyInfo = { name: "Dr. Smith", department: "IT" };

@@ -1,16 +1,16 @@
-import React, { useState, useRef, Animated } from "react";
-import { View, StyleSheet, TouchableOpacity, Text } from "react-native";
-import Sidebar from "../../components/Sidebar";
+import React, { Animated, useRef, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Sidebar from "../../components/studentsidebar";
 
 // Import your dashboard pages
-import Home from "./home";
-import Credits from "./credits";
-import Overall from "./overallPerformance";
-import Backlogs from "./backlogs";
 import Announcements from "./announcement";
-import StudyMaterials from "./studyMaterials";
-import Goals from "./goals";
+import Backlogs from "./backlogs";
+import Credits from "./credits";
 import Feedback from "./feedback";
+import Goals from "./goals";
+import Home from "./home";
+import Overall from "./overallPerformance";
+import StudyMaterials from "./studyMaterials";
 
 const semesters = [
   { sem: "Sem 1" },
