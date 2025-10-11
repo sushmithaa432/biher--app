@@ -1,132 +1,63 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated } from "react-native";
 
-// Sample backlogs data
+// Sample data with marks
 const semesters = [
-  {
-    semester: "Semester 1",
-    subjects: [
-      { subject: "Programming in C", credits: 4 },
-      { subject: "Mathematics I", credits: 3 },
-    ],
-  },
-  {
-    semester: "Semester 2",
-    subjects: [
-      { subject: "Chemistry", credits: 3 },
-      { subject: "Physics", credits: 3 },
-    ],
-  },
-  {
-    semester: "Semester 3",
-    subjects: [
-      { subject: "Digital Electronics", credits: 3 },
-    ],
-  },
-  {
-    semester: "Semester 4",
-    subjects: [
-      { subject: "DBMS", credits: 3 },
-    ],
-  },
-  {
-    semester: "Semester 5",
-    subjects: [
-      { subject: "Compiler Design", credits: 4 },
-    ],
-  },
-  {
-    semester: "Semester 6",
-    subjects: [
-      { subject: "Distributed Systems", credits: 3 },
-    ],
-  },
-  {
-    semester: "Semester 7",
-    subjects: [
-      { subject: "Big Data Analytics", credits: 4 },
-    ],
-  },
-  {
-    semester: "Semester 8",
-    subjects: [
-      { subject: "Professional Elective III", credits: 3 },
-    ],
-  },
+  { semester: "Semester 1", subjects: [{ subject: "Programming in C", credits: 4, marks: 78 }, { subject: "Mathematics I", credits: 3, marks: 92 }] },
+  { semester: "Semester 2", subjects: [{ subject: "Chemistry", credits: 3, marks: 65 }, { subject: "Physics", credits: 3, marks: 88 }] },
+  { semester: "Semester 3", subjects: [{ subject: "Digital Electronics", credits: 3, marks: 74 }] },
+  { semester: "Semester 4", subjects: [{ subject: "DBMS", credits: 3, marks: 95 }] },
+  { semester: "Semester 5", subjects: [{ subject: "Compiler Design", credits: 4, marks: 80 }] },
+  { semester: "Semester 6", subjects: [{ subject: "Distributed Systems", credits: 3, marks: 85 }] },
+  { semester: "Semester 7", subjects: [{ subject: "Big Data Analytics", credits: 4, marks: 72 }] },
+  { semester: "Semester 8", subjects: [{ subject: "Professional Elective III", credits: 3, marks: 90 }] },
 ];
 
-const BacklogsExpandable = () => {
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
-  const animValues = useRef(semesters.map(() => new Animated.Value(0))).current;
+// Get color gradient based on marks
+const getColor = (marks: number) => {
+  if (marks >= 85) return "#27ae60"; // Green
+  if (marks >= 70) return "#f1c40f"; // Yellow
+  return "#e74c3c"; // Red
+};
 
-  const toggleExpand = (index: number) => {
-    if (expandedIndex === index) {
-      setExpandedIndex(null);
-    } else {
-      setExpandedIndex(index);
-    }
-  };
-
-  useEffect(() => {
-    semesters.forEach((_, idx) => {
-      Animated.timing(animValues[idx], {
-        toValue: expandedIndex === idx ? 1 : 0,
-        duration: 300,
-        useNativeDriver: false,
-      }).start();
-    });
-  }, [expandedIndex]);
+const BacklogsPremium = () => {
+  const [data, setData] = useState(semesters);
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.title}>Your Backlogs</Text>
+      <Text style={styles.title}>Backlogs & Marks Dashboard</Text>
 
-      {semesters.map((sem, idx) => {
-        const animatedHeight = animValues[idx].interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, sem.subjects.length * 50], // adjust height per subject
-        });
-
-        return (
-          <View key={idx} style={styles.card}>
-            {/* Card Header */}
-            <TouchableOpacity onPress={() => toggleExpand(idx)} style={styles.cardHeader}>
-              <Text style={styles.semTitle}>{sem.semester}</Text>
-              <View style={styles.badgeContainer}>
-                {sem.subjects.map((_, i) => (
-                  <View key={i} style={styles.badge} />
-                ))}
-              </View>
-              <Text style={styles.emoji}>{expandedIndex === idx ? "🔽" : "▶️"}</Text>
-            </TouchableOpacity>
-
-            {/* Expandable Content */}
-            <Animated.View style={{ height: animatedHeight, overflow: "hidden" }}>
-              {sem.subjects.map((sub, i) => (
-                <View key={i} style={styles.row}>
-                  <Text style={[styles.cell, { flex: 4 }]}>{sub.subject}</Text>
-                  <Text style={[styles.cell, { flex: 2 }]}>{sub.credits}</Text>
+      {data.map((sem, semIdx) => (
+        <View key={semIdx} style={styles.card}>
+          <Text style={styles.semTitle}>{sem.semester}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsContainer}>
+            {sem.subjects.map((sub, subIdx) => (
+              <View key={subIdx} style={styles.chip}>
+                <Text style={styles.chipTitle}>{sub.subject}</Text>
+                <Text style={styles.chipMarks}>{sub.marks}/100</Text>
+                <View style={styles.progressBarBackground}>
+                  <Animated.View style={[styles.progressBarFill, { width: `${sub.marks}%`, backgroundColor: getColor(sub.marks) }]} />
                 </View>
-              ))}
-            </Animated.View>
-          </View>
-        );
-      })}
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ))}
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f0f4f8", padding: 15 },
-  title: { fontSize: 24, fontWeight: "bold", color: "#0758af", textAlign: "center", marginBottom: 20 },
-  card: { backgroundColor: "#fff", borderRadius: 12, marginBottom: 15, elevation: 4, overflow: "hidden" },
-  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 15 },
-  semTitle: { fontSize: 18, fontWeight: "bold", color: "#0758af" },
-  badgeContainer: { flexDirection: "row", alignItems: "center" },
-  badge: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#ff4d4d", marginHorizontal: 2 },
-  emoji: { fontSize: 18 },
-  row: { flexDirection: "row", paddingHorizontal: 15, height: 50, alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#eee" },
-  cell: { textAlign: "center", fontSize: 14 },
+  title: { fontSize: 26, fontWeight: "bold", color: "#2d3436", marginBottom: 20, textAlign: "center" },
+  card: { backgroundColor: "#fff", borderRadius: 14, padding: 15, marginBottom: 15, elevation: 5, shadowColor: "#000", shadowOpacity: 0.1, shadowOffset: { width: 0, height: 3 }, shadowRadius: 5 },
+  semTitle: { fontSize: 18, fontWeight: "bold", color: "#2d3436", marginBottom: 12 },
+  chipsContainer: { flexDirection: "row", gap: 12 },
+  chip: { backgroundColor: "#f5f5f5", borderRadius: 12, padding: 12, width: 160, marginRight: 10 },
+  chipTitle: { fontSize: 14, fontWeight: "600", color: "#2d3436", marginBottom: 6 },
+  chipMarks: { fontSize: 12, fontWeight: "500", color: "#636e72", marginBottom: 6 },
+  progressBarBackground: { width: "100%", height: 8, backgroundColor: "#dcdde1", borderRadius: 4 },
+  progressBarFill: { height: 8, borderRadius: 4 },
 });
 
-export default BacklogsExpandable;
+export default BacklogsPremium;
