@@ -17,7 +17,6 @@ type SidebarOption =
   | "Overall"
   | "Backlogs"
   | "Announcements"
-  | "TimeTable"
   | "StudyMaterials"
   | "Goals"
   | "Feedback";
@@ -144,7 +143,6 @@ const Sidebar: React.FC<SidebarProps> = ({
             "Overall",
             "Backlogs",
             "Announcements",
-            "TimeTable",
             "StudyMaterials",
             "Goals",
             "Feedback",
@@ -165,8 +163,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                   ? "alert-circle-outline"
                   : opt === "Announcements"
                   ? "megaphone-outline"
-                  : opt === "TimeTable"
-                  ? "calendar-outline"
                   : opt === "StudyMaterials"
                   ? "document-text-outline"
                   : opt === "Goals"
