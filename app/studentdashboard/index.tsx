@@ -1,16 +1,16 @@
-import React, { useState, useRef, Animated } from "react";
-import { View, StyleSheet, TouchableOpacity, Text } from "react-native";
+import React, { Animated, useRef, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Sidebar from "../../components/Sidebar";
 
 // Import your dashboard pages
-import Home from "./home";
-import Credits from "./credits";
-import Overall from "./overallPerformance";
+import Announcements from "./announcements";
 import Backlogs from "./backlogs";
-import Announcements from "./announcement";
-import StudyMaterials from "./studyMaterials";
-import Goals from "./goals";
+import Credits from "./credits";
 import Feedback from "./feedback";
+import Goals from "./goals";
+import Home from "./home";
+import Overall from "./overallPerformance";
+import StudyMaterials from "./studyMaterials";
 
 const semesters = [
   { sem: "Sem 1" },
@@ -39,7 +39,7 @@ const StudentDashboard = () => {
 
   const renderContent = () => {
     switch (sidebarOption) {
-      case "Home": return <Home />;
+      case "Home": return <Home  />;
       case "Credits": return <Credits />;
       case "Overall": return <Overall />;
       case "Backlogs": return <Backlogs />;

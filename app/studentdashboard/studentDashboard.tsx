@@ -1,27 +1,27 @@
-import React, { useState, useRef } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useRouter } from "expo-router";
+import React, { useRef, useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
+  Animated,
   ScrollView,
+  StyleSheet,
+  Text,
   TouchableOpacity,
   TouchableWithoutFeedback,
-  Animated,
+  View,
 } from "react-native";
-import { useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // Components
 import Sidebar from "../../components/Sidebar";
-import Home from "./home";
-import SemesterView from "./semester";
-import CreditsView from "./credits";
-import Goals from "./goals";
+import Announcements from "./announcements";
 import Backlogs from "./backlogs";
-import Announcements from "./announcement";
-import StudyMaterials from "./studyMaterials";
+import CreditsView from "./credits";
 import Feedback from "./feedback";
+import Goals from "./goals";
+import Home from "./home";
 import Overall from "./overallPerformance";
+import SemesterView from "./semester";
+import StudyMaterials from "./studyMaterials";
 
 const sidebarWidth = 250;
 
