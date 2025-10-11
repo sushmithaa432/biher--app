@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image } from "react-native";
-import { useRouter } from "expo-router";
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, FlatList } from "react-native";
+import { Stack, useRouter } from "expo-router";
 
 const users = [
   { username: "faculty", password: "1234" },
@@ -11,31 +11,87 @@ export default function LoginScreen() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [filteredUsers, setFilteredUsers] = useState<string[]>([]);
+
+  const handleFocus = () => {
+    // show all usernames when box focused
+    setFilteredUsers(users.map((u) => u.username));
+  };
+
+  const handleUsernameChange = (text: string) => {
+    setUsername(text);
+    if (text.length > 0) {
+      const suggestions = users
+        .map((u) => u.username)
+        .filter((u) => u.toLowerCase().startsWith(text.toLowerCase()));
+      setFilteredUsers(suggestions);
+    } else {
+      setFilteredUsers(users.map((u) => u.username));
+    }
+  };
+
+  const selectSuggestion = (name: string) => {
+    setUsername(name);
+    setFilteredUsers([]);
+  };
 
   const handleLogin = () => {
-    const user = users.find(u => u.username === username && u.password === password);
-    if (!user) return alert("Invalid username or password");
+    const user = users.find((u) => u.username === username && u.password === password);
 
-    if (user.username === "student") router.push("/studentdashboard/studentDashboard");
-    else if (user.username === "faculty") router.push("/facultydashboard/facultyDashboard");
+    if (!user) {
+      alert("Invalid username or password");
+      return;
+    }
+
+    // ✅ password correct → navigate
+    if (user.username === "faculty") {
+      router.push("/facultyDashboard");
+    } else if (user.username === "student") {
+      router.push("/studentdashboard/studentDashboard");
+    }
   };
 
   return (
     <View style={styles.container}>
-      <Image source={require("../assets/clg_logo.jpg")} style={styles.logo} />
+      {/* Logo */}
+      <Image source={require("../assets/clg_logo.jpg")} resizeMode={'cover'} />
+
+
+      {/* Username Input */}
       <TextInput
         style={styles.input}
         placeholder="Username"
+        placeholderTextColor="#888"
         value={username}
-        onChangeText={setUsername}
+        onChangeText={handleUsernameChange}
+        onFocus={handleFocus}
       />
+
+      {/* Suggestions Dropdown */}
+      {filteredUsers.length > 0 && (
+        <FlatList
+          data={filteredUsers}
+          keyExtractor={(item) => item}
+          style={styles.dropdown}
+          renderItem={({ item }) => (
+            <TouchableOpacity onPress={() => selectSuggestion(item)} style={styles.dropdownItem}>
+              <Text style={styles.dropdownText}>{item}</Text>
+            </TouchableOpacity>
+          )}
+        />
+      )}
+
+      {/* Password Input */}
       <TextInput
         style={styles.input}
         placeholder="Password"
+        placeholderTextColor="#888"
         secureTextEntry
         value={password}
         onChangeText={setPassword}
       />
+
+      {/* Login Button */}
       <TouchableOpacity style={styles.button} onPress={handleLogin}>
         <Text style={styles.buttonText}>Login</Text>
       </TouchableOpacity>
@@ -44,9 +100,64 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "#fff" },
-  logo: { width: 120, height: 120, marginBottom: 20, borderRadius: 12 },
-  input: { width: "80%", borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 12, marginVertical: 8 },
-  button: { width: "50%", backgroundColor: "#007bff", padding: 12, borderRadius: 8, alignItems: "center", marginTop: 10 },
-  buttonText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
+  container: {
+    flex: 1,
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  logo: {
+    width: 120,
+    height: 120,
+    resizeMode: "contain",
+    marginBottom: 30,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "bold",
+    marginBottom: 20,
+    color: "#333",
+  },
+  input: {
+    width: "60%",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    padding: 15,
+    marginBottom: 10,
+    fontSize: 16,
+    color: "#000",
+    backgroundColor: "#f9f9f9",
+  },
+  dropdown: {
+    width: "60%",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    marginBottom: 12,
+    maxHeight: 120,
+  },
+  dropdownItem: {
+    padding: 18.4,
+    borderBottomWidth: 1.5,
+    borderBottomColor: "#eee",
+  },
+  dropdownText: {
+    fontSize: 16,
+    color: "#333",
+  },
+  button: {
+    width: "20%",
+    backgroundColor: "#007AFF",
+    padding: 16,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  buttonText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 20,
+  },
 });
