@@ -56,7 +56,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const handleOptionPress = (opt: SidebarOption) => {
     setSidebarOption(opt);
-    closeSidebar(); // only close sidebar, no router.push
+    closeSidebar();
   };
 
   const handleSemesterPress = (index: number) => {
@@ -216,12 +216,25 @@ const styles = StyleSheet.create({
     elevation: 10,
     padding: 10,
   },
-  logo: { width: 80, height: 80, alignSelf: "center", marginVertical: 10, borderRadius: 8 },
+  logo: {
+    width: 80,
+    height: 80,
+    alignSelf: "center",
+    marginVertical: 10,
+    borderRadius: 8,
+  },
   sidebarBtn: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
   sidebarBtnText: { fontSize: 14 },
   semTitle: { fontSize: 14 },
   icon: { marginRight: 8 },
-  logoutButton: { marginTop: 20, padding: 10, borderRadius: 6, flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  logoutButton: {
+    marginTop: 20,
+    padding: 10,
+    borderRadius: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   logoutText: { color: "#fff", fontWeight: "bold" },
 });
 
