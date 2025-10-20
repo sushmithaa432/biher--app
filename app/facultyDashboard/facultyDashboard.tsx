@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import Sidebar from "./sidebar";
+import Sidebar from "../facultyDashboard/sidebar";
 
 // Import screens
 import Home from "./home";

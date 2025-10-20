@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   ScrollView,
@@ -28,8 +28,8 @@ export default function FacultyDashboard() {
   const router = useRouter();
   const [sidebarOption, setSidebarOption] =
     useState<FacultySidebarOption>("Home");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true); // sidebar visible initially
-  const slideAnim = useRef(new Animated.Value(0)).current; // position 0 = visible
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // start hidden
+  const slideAnim = useRef(new Animated.Value(-250)).current; // offscreen
 
   const openSidebar = () => {
     setIsSidebarOpen(true);
@@ -51,7 +51,7 @@ export default function FacultyDashboard() {
   const handleLogout = async () => {
     try {
       await AsyncStorage.clear();
-      router.replace("/login"); // back to login
+      router.replace("/login");
     } catch (e) {
       console.log("Logout error:", e);
     }
@@ -93,9 +93,9 @@ export default function FacultyDashboard() {
 
       {/* Main content */}
       <ScrollView style={styles.mainContent}>
-        {/* Optional menu button if you want toggle */}
+        {/* Menu button */}
         {!isSidebarOpen && (
-          <TouchableOpacity onPress={openSidebar} style={{ padding: 10 }}>
+          <TouchableOpacity onPress={openSidebar} style={styles.menuBtn}>
             <Text style={{ fontSize: 22 }}>☰</Text>
           </TouchableOpacity>
         )}
@@ -108,7 +108,7 @@ export default function FacultyDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f0f2f5" },
-  mainContent: { flex: 1, marginLeft: 0, padding: 10, marginTop: 0 },
+  mainContent: { flex: 1, padding: 10 },
   overlay: {
     position: "absolute",
     top: 0,
@@ -118,4 +118,5 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.3)",
     zIndex: 5,
   },
+  menuBtn: { padding: 10 },
 });

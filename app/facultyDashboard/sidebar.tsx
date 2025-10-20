@@ -36,7 +36,7 @@ const FacultySidebar: React.FC<Props> = ({
   const activeColor = "#000";
 
   const handleOptionPress = (opt: FacultySidebarOption) => {
-    setSidebarOption(opt); // just update state
+    setSidebarOption(opt);
     closeSidebar();
   };
 
@@ -85,10 +85,18 @@ const FacultySidebar: React.FC<Props> = ({
 
         {/* Logout */}
         <TouchableOpacity
-          style={[styles.sidebarBtn, { marginTop: 20, backgroundColor: "#ff4d4d", padding: 10, borderRadius: 6 }]}
+          style={[
+            styles.sidebarBtn,
+            { marginTop: 20, backgroundColor: "#ff4d4d", padding: 10, borderRadius: 6 },
+          ]}
           onPress={handleLogout}
         >
-          <Ionicons name="log-out-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
+          <Ionicons
+            name="log-out-outline"
+            size={18}
+            color="#fff"
+            style={{ marginRight: 8 }}
+          />
           <Text style={{ color: "#fff", fontWeight: "bold" }}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
@@ -97,9 +105,25 @@ const FacultySidebar: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  sidebar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 250, zIndex: 10, elevation: 10, padding: 15, marginTop: 20 },
+  sidebar: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 250,
+    zIndex: 10,
+    elevation: 10,
+    padding: 15,
+    marginTop: 20,
+  },
   sidebarBtn: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
-  sidebarTitle: { fontSize: 18, fontWeight: "bold", color: "#fff", marginBottom: 12, textAlign: "center" },
+  sidebarTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#fff",
+    marginBottom: 12,
+    textAlign: "center",
+  },
 });
 
 export default FacultySidebar;
