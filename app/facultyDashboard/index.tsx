@@ -1,31 +1,35 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
-  Text,
+  ScrollView,
+  Animated,
   StyleSheet,
   TouchableOpacity,
-  Animated,
-  ScrollView,
+  Text,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import Sidebar from "../facultyDashboard/sidebar"; // we can reuse the Sidebar component
 
-// Dummy faculty data
-const facultyInfo = { name: "Dr. Smith", department: "IT" };
+import Sidebar from "../facultyDashboard/sidebar";
+import Home from "./home";
+import MarksScreen from "./Marks";
+import Announcements from "./announcements";
+import Feedback from "./feedback";
+import StudyMaterials from "./studyMaterials";
 
-type SidebarOption =
+type FacultySidebarOption =
   | "Home"
-  | "Courses"
-  | "Students"
+  | "Marks"
+  | "studyMaterials"
   | "Announcements"
   | "Feedback";
 
 export default function FacultyDashboard() {
   const router = useRouter();
-  const [sidebarOption, setSidebarOption] = useState<SidebarOption>("Home");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const slideAnim = useRef(new Animated.Value(-250)).current;
+  const [sidebarOption, setSidebarOption] =
+    useState<FacultySidebarOption>("Home");
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true); // sidebar visible initially
+  const slideAnim = useRef(new Animated.Value(0)).current; // position 0 = visible
 
   const openSidebar = () => {
     setIsSidebarOpen(true);
@@ -47,7 +51,7 @@ export default function FacultyDashboard() {
   const handleLogout = async () => {
     try {
       await AsyncStorage.clear();
-      router.replace("/login"); // go back to login screen
+      router.replace("/login"); // back to login
     } catch (e) {
       console.log("Logout error:", e);
     }
@@ -56,68 +60,55 @@ export default function FacultyDashboard() {
   const renderContent = () => {
     switch (sidebarOption) {
       case "Home":
-        return <Text style={styles.contentText}>🏠 Welcome, {facultyInfo.name}</Text>;
-      case "Courses":
-        return <Text style={styles.contentText}>📚 Your Courses List</Text>;
-      case "Students":
-        return <Text style={styles.contentText}>👨‍🎓 Student Details</Text>;
+        return <Home />;
+      case "Marks":
+        return <MarksScreen />;
       case "Announcements":
-        return <Text style={styles.contentText}>📢 Announcements</Text>;
+        return <Announcements />;
       case "Feedback":
-        return <Text style={styles.contentText}>💬 Feedback from Students</Text>;
+        return <Feedback />;
+      case "studyMaterials":
+        return <StudyMaterials />;
       default:
-        return <Text style={styles.contentText}>No Content Available</Text>;
+        return <Home />;
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={openSidebar} style={styles.menuBtn}>
-          <Text style={{ fontSize: 22, color: "#fff" }}>☰</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Faculty Dashboard</Text>
-      </View>
-
       {/* Sidebar */}
       <Sidebar
         sidebarOption={sidebarOption}
         setSidebarOption={setSidebarOption}
         isSidebarOpen={isSidebarOpen}
         slideAnim={slideAnim}
-        semesters={[]} // not needed for faculty
-        selectedSem={null}
-        setSelectedSem={() => {}}
         handleLogout={handleLogout}
         closeSidebar={closeSidebar}
       />
 
       {/* Overlay */}
       {isSidebarOpen && (
-        <TouchableOpacity
-          style={styles.overlay}
-          onPress={closeSidebar}
-        />
+        <TouchableOpacity style={styles.overlay} onPress={closeSidebar} />
       )}
 
-      {/* Main Content */}
-      <ScrollView style={styles.mainContent}>{renderContent()}</ScrollView>
+      {/* Main content */}
+      <ScrollView style={styles.mainContent}>
+        {/* Optional menu button if you want toggle */}
+        {!isSidebarOpen && (
+          <TouchableOpacity onPress={openSidebar} style={{ padding: 10 }}>
+            <Text style={{ fontSize: 22 }}>☰</Text>
+          </TouchableOpacity>
+        )}
+
+        {renderContent()}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f0f2f5" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-    backgroundColor: "#007bff",
-  },
-  headerTitle: { color: "#fff", fontWeight: "bold", fontSize: 16, flex: 1, textAlign: "center" },
-  menuBtn: { padding: 5 },
-  mainContent: { flex: 1, padding: 10, marginTop: 50 },
+  mainContent: { flex: 1, marginLeft: 0, padding: 10, marginTop: 0 },
   overlay: {
     position: "absolute",
     top: 0,
@@ -127,5 +118,4 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.3)",
     zIndex: 5,
   },
-  contentText: { fontSize: 18, fontWeight: "bold", padding: 20, textAlign: "center" },
 });

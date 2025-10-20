@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -8,12 +8,11 @@ import {
   StyleSheet,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 
 type FacultySidebarOption =
   | "Home"
-  | "Courses"
-  | "Students"
+  | "Marks"
+  | "studyMaterials"
   | "Announcements"
   | "Feedback";
 
@@ -33,32 +32,12 @@ const FacultySidebar: React.FC<Props> = ({
   handleLogout,
   closeSidebar,
 }) => {
-  const router = useRouter();
   const textColor = "#fff";
   const activeColor = "#000";
 
   const handleOptionPress = (opt: FacultySidebarOption) => {
-    setSidebarOption(opt);
+    setSidebarOption(opt); // just update state
     closeSidebar();
-
-    // Faculty-specific navigation
-    switch (opt) {
-      case "Home":
-        router.push("/facultydashboard");
-        break;
-      case "Courses":
-        router.push("/facultydashboard/courses");
-        break;
-      case "Students":
-        router.push("/facultydashboard/students");
-        break;
-      case "Announcements":
-        router.push("/facultydashboard/announcements");
-        break;
-      case "Feedback":
-        router.push("/facultydashboard/feedback");
-        break;
-    }
   };
 
   return (
@@ -69,10 +48,9 @@ const FacultySidebar: React.FC<Props> = ({
       ]}
     >
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
         <Text style={styles.sidebarTitle}>Faculty Menu</Text>
 
-        {(["Home","Courses","Students","Announcements","Feedback"] as FacultySidebarOption[]).map((opt) => (
+        {(["Home","Marks","studyMaterials","Announcements","Feedback"] as FacultySidebarOption[]).map((opt) => (
           <TouchableOpacity
             key={opt}
             style={styles.sidebarBtn}
@@ -82,9 +60,9 @@ const FacultySidebar: React.FC<Props> = ({
               name={
                 opt === "Home"
                   ? "home-outline"
-                  : opt === "Courses"
+                  : opt === "Marks"
                   ? "book-outline"
-                  : opt === "Students"
+                  : opt === "studyMaterials"
                   ? "people-outline"
                   : opt === "Announcements"
                   ? "megaphone-outline"
@@ -119,7 +97,7 @@ const FacultySidebar: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  sidebar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 250, zIndex: 10, elevation: 10, padding: 10 },
+  sidebar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 250, zIndex: 10, elevation: 10, padding: 15, marginTop: 20 },
   sidebarBtn: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
   sidebarTitle: { fontSize: 18, fontWeight: "bold", color: "#fff", marginBottom: 12, textAlign: "center" },
 });
