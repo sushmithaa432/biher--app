@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, FlatList } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 
 const users = [
   { username: "faculty", password: "1234" },
@@ -14,7 +14,6 @@ export default function LoginScreen() {
   const [filteredUsers, setFilteredUsers] = useState<string[]>([]);
 
   const handleFocus = () => {
-    // show all usernames when box focused
     setFilteredUsers(users.map((u) => u.username));
   };
 
@@ -43,7 +42,6 @@ export default function LoginScreen() {
       return;
     }
 
-    // ✅ password correct → navigate
     if (user.username === "faculty") {
       router.push("/facultyDashboard");
     } else if (user.username === "student") {
@@ -53,48 +51,53 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Logo */}
-      <Image source={require("../assets/clg_logo.jpg")} resizeMode={'cover'} />
-
-
-      {/* Username Input */}
-      <TextInput
-        style={styles.input}
-        placeholder="Username"
-        placeholderTextColor="#888"
-        value={username}
-        onChangeText={handleUsernameChange}
-        onFocus={handleFocus}
+      <Image
+        source={require("../assets/clg_logo_white.jpg")}
+        style={styles.logo}
+        resizeMode="contain"
       />
 
-      {/* Suggestions Dropdown */}
-      {filteredUsers.length > 0 && (
-        <FlatList
-          data={filteredUsers}
-          keyExtractor={(item) => item}
-          style={styles.dropdown}
-          renderItem={({ item }) => (
-            <TouchableOpacity onPress={() => selectSuggestion(item)} style={styles.dropdownItem}>
-              <Text style={styles.dropdownText}>{item}</Text>
-            </TouchableOpacity>
-          )}
+      <View style={styles.inputContainer}>
+        {/* Username Input */}
+        <TextInput
+          style={styles.input}
+          placeholder="Username"
+          placeholderTextColor="#888"
+          value={username}
+          onChangeText={handleUsernameChange}
+          onFocus={handleFocus}
         />
-      )}
 
-      {/* Password Input */}
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        placeholderTextColor="#888"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
+        {/* Suggestions Dropdown (absolute positioned) */}
+        {filteredUsers.length > 0 && (
+          <View style={styles.dropdownContainer}>
+            <FlatList
+              data={filteredUsers}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => (
+                <TouchableOpacity onPress={() => selectSuggestion(item)} style={styles.dropdownItem}>
+                  <Text style={styles.dropdownText}>{item}</Text>
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        )}
 
-      {/* Login Button */}
-      <TouchableOpacity style={styles.button} onPress={handleLogin}>
-        <Text style={styles.buttonText}>Login</Text>
-      </TouchableOpacity>
+        {/* Password Input */}
+        <TextInput
+          style={styles.input}
+          placeholder="Password"
+          placeholderTextColor="#888"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+        />
+
+        {/* Login Button */}
+        <TouchableOpacity style={styles.button} onPress={handleLogin}>
+          <Text style={styles.buttonText}>Login</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -110,38 +113,37 @@ const styles = StyleSheet.create({
   logo: {
     width: 120,
     height: 120,
-    resizeMode: "contain",
-    marginBottom: 30,
+    marginBottom: 40,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 20,
-    color: "#333",
+  inputContainer: {
+    width: "60%",
+    alignItems: "center",
   },
   input: {
-    width: "60%",
+    width: "100%",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
     padding: 15,
-    marginBottom: 10,
     fontSize: 16,
     color: "#000",
     backgroundColor: "#f9f9f9",
+    marginBottom: 12,
   },
-  dropdown: {
-    width: "60%",
+  dropdownContainer: {
+    position: "absolute",
+    top: 70, // just below the username input
+    width: "100%",
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
-    marginBottom: 12,
     maxHeight: 120,
+    zIndex: 10, // make sure it overlays other elements
   },
   dropdownItem: {
-    padding: 18.4,
-    borderBottomWidth: 1.5,
+    padding: 12,
+    borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
   dropdownText: {
@@ -149,15 +151,16 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   button: {
-    width: "20%",
+    width: "100%",
     backgroundColor: "#007AFF",
     padding: 16,
+    marginTop: 20,
     borderRadius: 12,
     alignItems: "center",
   },
   buttonText: {
     color: "#fff",
     fontWeight: "bold",
-    fontSize: 20,
+    fontSize: 18,
   },
 });

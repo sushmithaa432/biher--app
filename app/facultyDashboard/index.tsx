@@ -6,34 +6,48 @@ import {
   TouchableOpacity,
   Animated,
   ScrollView,
+  Alert,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import Sidebar from "../facultyDashboard/sidebar"; // we can reuse the Sidebar component
+import FacultySidebar from "./sidebar";
 
-// Dummy faculty data
-const facultyInfo = { name: "Dr. Smith", department: "IT" };
+// Import your screens
+import Home from "./home";
+import Marks from "./Marks";
+import StudyMaterials from "./studyMaterials";
+import Announcements from "./announcements";
+import Feedback from "./feedback";
 
-type SidebarOption =
+type FacultySidebarOption =
   | "Home"
-  | "Courses"
-  | "Students"
+  | "Marks"
+  | "studyMaterials"
   | "Announcements"
   | "Feedback";
 
 export default function FacultyDashboard() {
-  const router = useRouter();
-  const [sidebarOption, setSidebarOption] = useState<SidebarOption>("Home");
+  const [sidebarOption, setSidebarOption] =
+    useState<FacultySidebarOption>("Home");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(-250)).current;
+  const router = useRouter();
 
-  const openSidebar = () => {
-    setIsSidebarOpen(true);
-    Animated.timing(slideAnim, {
-      toValue: 0,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
+  const toggleSidebar = () => {
+    if (isSidebarOpen) {
+      Animated.timing(slideAnim, {
+        toValue: -250,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setIsSidebarOpen(false));
+    } else {
+      setIsSidebarOpen(true);
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }
   };
 
   const closeSidebar = () => {
@@ -44,29 +58,32 @@ export default function FacultyDashboard() {
     }).start(() => setIsSidebarOpen(false));
   };
 
+  // ✅ Working logout function
   const handleLogout = async () => {
     try {
-      await AsyncStorage.clear();
-      router.replace("/login"); // go back to login screen
-    } catch (e) {
-      console.log("Logout error:", e);
+      await AsyncStorage.removeItem("facultyLoggedIn");
+      Alert.alert("Logout", "You have been logged out successfully!");
+      router.replace("/"); // go back to login page
+    } catch (error) {
+      console.error("Logout error:", error);
+      Alert.alert("Error", "Failed to logout. Please try again.");
     }
   };
 
-  const renderContent = () => {
+  const renderScreen = () => {
     switch (sidebarOption) {
       case "Home":
-        return <Text style={styles.contentText}>🏠 Welcome, {facultyInfo.name}</Text>;
-      case "Courses":
-        return <Text style={styles.contentText}>📚 Your Courses List</Text>;
-      case "Students":
-        return <Text style={styles.contentText}>👨‍🎓 Student Details</Text>;
+        return <Home />;
+      case "Marks":
+        return <Marks />;
+      case "studyMaterials":
+        return <StudyMaterials />;
       case "Announcements":
-        return <Text style={styles.contentText}>📢 Announcements</Text>;
+        return <Announcements />;
       case "Feedback":
-        return <Text style={styles.contentText}>💬 Feedback from Students</Text>;
+        return <Feedback />;
       default:
-        return <Text style={styles.contentText}>No Content Available</Text>;
+        return <Home />;
     }
   };
 
@@ -74,58 +91,51 @@ export default function FacultyDashboard() {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={openSidebar} style={styles.menuBtn}>
-          <Text style={{ fontSize: 22, color: "#fff" }}>☰</Text>
+        <TouchableOpacity onPress={toggleSidebar}>
+          <Text style={styles.menuIcon}>☰</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Faculty Dashboard</Text>
       </View>
 
       {/* Sidebar */}
-      <Sidebar
+      <FacultySidebar
         sidebarOption={sidebarOption}
         setSidebarOption={setSidebarOption}
         isSidebarOpen={isSidebarOpen}
         slideAnim={slideAnim}
-        semesters={[]} // not needed for faculty
-        selectedSem={null}
-        setSelectedSem={() => {}}
         handleLogout={handleLogout}
         closeSidebar={closeSidebar}
       />
 
-      {/* Overlay */}
-      {isSidebarOpen && (
-        <TouchableOpacity
-          style={styles.overlay}
-          onPress={closeSidebar}
-        />
-      )}
-
       {/* Main Content */}
-      <ScrollView style={styles.mainContent}>{renderContent()}</ScrollView>
+      <ScrollView style={styles.contentContainer}>{renderScreen()}</ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f0f2f5" },
+  container: {
+    flex: 1,
+    backgroundColor: "#f0f4f8",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 10,
-    backgroundColor: "#007bff",
+    padding: 16,
+    backgroundColor: "#0758afff",
   },
-  headerTitle: { color: "#fff", fontWeight: "bold", fontSize: 16, flex: 1, textAlign: "center" },
-  menuBtn: { padding: 5 },
-  mainContent: { flex: 1, padding: 10, marginTop: 50 },
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    zIndex: 5,
+  menuIcon: {
+    fontSize: 26,
+    color: "#fff",
+    marginRight: 10,
   },
-  contentText: { fontSize: 18, fontWeight: "bold", padding: 20, textAlign: "center" },
+  headerTitle: {
+    fontSize: 18,
+    color: "#fff",
+    fontWeight: "bold",
+  },
+  contentContainer: {
+    flex: 1,
+    padding: 16,
+  },
 });
