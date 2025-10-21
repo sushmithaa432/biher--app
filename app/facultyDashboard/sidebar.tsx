@@ -6,6 +6,7 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
+  Image, // <-- Import Image here
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -48,7 +49,10 @@ const FacultySidebar: React.FC<Props> = ({
       ]}
     >
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.sidebarTitle}>Faculty Menu</Text>
+        <Image
+          source={require("../../assets/clg_logo.jpg")} // <-- verify path
+          style={styles.logo}
+        />
 
         {(
           ["Home", "Marks", "studyMaterials", "Announcements", "Feedback"] as FacultySidebarOption[]
@@ -117,6 +121,16 @@ const styles = StyleSheet.create({
     elevation: 10,
     paddingHorizontal: 15,
     paddingTop: 50,
+  },
+  logo: {
+    width: 120,
+    height: 120,
+    marginBottom: 0,
+    marginTop: 0,
+    paddingVertical: 0,
+    paddingTop: 0,
+    alignSelf: "center",
+    borderRadius: 8, // optional
   },
   sidebarBtn: {
     flexDirection: "row",

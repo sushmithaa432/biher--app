@@ -1,199 +1,181 @@
-import React from "react";
-import { View, Text, StyleSheet, Image, ScrollView } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import React, { useState, useRef, useEffect } from "react";
+import {
+  View,
+  Text,
+  Image,
+  StyleSheet,
+  ScrollView,
+  FlatList,
+  TouchableOpacity,
+  Animated,
+} from "react-native";
 import LottieView from "lottie-react-native";
+import { Ionicons } from "@expo/vector-icons";
+import Slider from "@react-native-community/slider";
 
-export default function FacultyHome() {
+export default function Home() {
+  const [showFocusArea, setShowFocusArea] = useState(true);
+  const [minMarks, setMinMarks] = useState(50);
+
   const faculty = {
-    name: "Dr. John Smith",
-    role: "Assistant Professor",
+    name: "Dr. S. Siva",
+    role: "Associate Professor",
     department: "Department of Information Technology",
-    rating: 4.6,
-    totalReviews: 58,
+    email: "ramesh.kumar@biher.edu.in",
+    phone: "+91 98765 43210",
+    rating: 4.7,
+    studentPassPercentage: 92,
+    averagePassMark: 78,
   };
 
+  const lowMarkStudents = [
+    { name: "Alice Johnson", rollNo: "IT101", marks: 45 },
+    { name: "Bob Kumar", rollNo: "IT105", marks: 50 },
+    { name: "Cathy Singh", rollNo: "IT112", marks: 48 },
+    { name: "David Lee", rollNo: "IT118", marks: 65 },
+    { name: "Ethan Paul", rollNo: "IT120", marks: 52 },
+  ];
+
+  // Filter students based on minMarks
+  const filteredStudents = lowMarkStudents.filter((s) => s.marks <= minMarks);
+
+  // Animation for the height of the list
+  const animHeight = useRef(new Animated.Value(filteredStudents.length * 60)).current;
+
+  useEffect(() => {
+    Animated.timing(animHeight, {
+      toValue: filteredStudents.length * 60,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [minMarks, filteredStudents.length]);
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      {/* Header / Faculty Info */}
-      <View style={styles.header}>
-        <Image
-          source={require("../../assets/faculty.png")} // replace with actual image
-          style={styles.avatar}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.nameText}>{faculty.name}</Text>
-          <Text style={styles.roleText}>{faculty.role}</Text>
-          <Text style={styles.deptText}>{faculty.department}</Text>
+    <ScrollView contentContainerStyle={styles.scrollContainer}>
+      {/* Profile Image */}
+      <Image
+        source={require("../../assets/faculty.png")}
+        style={styles.profileImage}
+      />
 
-          {/* Rating Row */}
-          <View style={styles.ratingRow}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <Ionicons
-                key={star}
-                name={star <= Math.floor(faculty.rating) ? "star" : "star-outline"}
-                size={20}
-                color="#FFD700"
+      {/* Faculty Info */}
+      <Text style={styles.name}>{faculty.name}</Text>
+      <Text style={styles.role}>{faculty.role}</Text>
+      <Text style={styles.dept}>{faculty.department}</Text>
+      <Text style={styles.contactText}>
+        <Ionicons name="mail-outline" size={20} /> {faculty.email}
+      </Text>
+      <Text style={styles.contactText}>
+        <Ionicons name="call-outline" size={20} /> {faculty.phone}
+      </Text>
+
+      <View style={styles.ratingContainer}>
+        <Ionicons name="star" size={28} color="#FFD700" />
+        <Text style={styles.ratingText}>{faculty.rating}</Text>
+      </View>
+
+      <Text style={styles.passText}>
+        Student Pass Percentage: {faculty.studentPassPercentage}%
+      </Text>
+      <Text style={styles.passText}>
+        Average Pass Mark: {faculty.averagePassMark}%
+      </Text>
+
+      <LottieView
+        source={require("../../assets/teacher.json")}
+        autoPlay
+        loop
+        style={styles.animation}
+      />
+
+      {/* Focus Area */}
+      <View style={styles.focusContainer}>
+        {/* Toggle Header */}
+        <TouchableOpacity
+          onPress={() => setShowFocusArea(!showFocusArea)}
+          style={styles.focusHeader}
+        >
+          <Text style={styles.focusTitle}>Focus Area - Low Marks Students</Text>
+          <Ionicons
+            name={showFocusArea ? "chevron-up-outline" : "chevron-down-outline"}
+            size={24}
+            color="#D9534F"
+          />
+        </TouchableOpacity>
+
+        {showFocusArea && (
+          <View>
+            {/* Slider Filter */}
+            <View style={styles.sliderContainer}>
+              <Text style={styles.sliderLabel}>Show students ≤ {minMarks} marks</Text>
+              <Slider
+                style={{ width: "100%", height: 40 }}
+                minimumValue={0}
+                maximumValue={100}
+                step={1}
+                minimumTrackTintColor="#D9534F"
+                maximumTrackTintColor="#ccc"
+                value={minMarks}
+                onValueChange={(value) => setMinMarks(value)}
               />
-            ))}
-            <Text style={styles.ratingText}>
-              {faculty.rating.toFixed(1)} ({faculty.totalReviews})
-            </Text>
+            </View>
+
+            {/* Animated List */}
+            <Animated.View style={{ height: animHeight, overflow: "hidden" }}>
+              <FlatList
+                data={filteredStudents}
+                keyExtractor={(item) => item.rollNo}
+                renderItem={({ item }) => (
+                  <Animated.View style={styles.studentCard}>
+                    <Text style={styles.studentName}>{item.name}</Text>
+                    <Text style={styles.studentDetails}>
+                      Roll No: {item.rollNo} | Marks: {item.marks}
+                    </Text>
+                  </Animated.View>
+                )}
+              />
+            </Animated.View>
           </View>
-        </View>
-      </View>
-
-      {/* Animation */}
-      <View style={styles.animationContainer}>
-        <LottieView
-          source={require("../../assets/teacher.json")}
-          autoPlay
-          loop
-          style={{ width: 250, height: 250 }}
-        />
-      </View>
-
-      {/* Quick Stats */}
-      <View style={styles.statsContainer}>
-        <View style={styles.card}>
-          <Ionicons name="book-outline" size={32} color="#007AFF" />
-          <Text style={styles.cardTitle}>Subjects</Text>
-          <Text style={styles.cardValue}>3</Text>
-        </View>
-
-        <View style={styles.card}>
-          <Ionicons name="people-outline" size={32} color="#007AFF" />
-          <Text style={styles.cardTitle}>Students</Text>
-          <Text style={styles.cardValue}>120</Text>
-        </View>
-
-        <View style={styles.card}>
-          <Ionicons name="calendar-outline" size={32} color="#007AFF" />
-          <Text style={styles.cardTitle}>Classes</Text>
-          <Text style={styles.cardValue}>6</Text>
-        </View>
-      </View>
-
-      {/* Announcements Section */}
-      <View style={styles.announcementSection}>
-        <Text style={styles.sectionTitle}>Announcements</Text>
-
-        <View style={styles.announcementCard}>
-          <Text style={styles.announcementTitle}>Internal Test - II</Text>
-          <Text style={styles.announcementDesc}>
-            Scheduled for 18th October 2025. Submit your question papers by 15th October.
-          </Text>
-        </View>
-
-        <View style={styles.announcementCard}>
-          <Text style={styles.announcementTitle}>Project Reviews</Text>
-          <Text style={styles.announcementDesc}>
-            Final year project reviews start next week. Check your review panel details.
-          </Text>
-        </View>
+        )}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scrollContainer: {
     flexGrow: 1,
-    backgroundColor: "#F9FAFB",
-    padding: 20,
-  },
-  header: {
-    flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#007AFF",
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 25,
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+    backgroundColor: "#E8F4FF",
   },
-  avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    marginRight: 20,
+  profileImage: { width: 180, height: 180, borderRadius: 90, marginBottom: 20 },
+  name: { fontSize: 34, fontWeight: "bold", color: "#0056D6", textAlign: "center", marginBottom: 6 },
+  role: { fontSize: 24, fontWeight: "600", color: "#333", marginBottom: 4, textAlign: "center" },
+  dept: { fontSize: 22, color: "#555", marginBottom: 12, textAlign: "center" },
+  contactText: { fontSize: 18, color: "#007bff", marginBottom: 6, textAlign: "center" },
+  ratingContainer: { flexDirection: "row", alignItems: "center", marginVertical: 16 },
+  ratingText: { fontSize: 24, fontWeight: "bold", marginLeft: 8, color: "#333" },
+  passText: { fontSize: 22, fontWeight: "600", color: "#007bff", marginVertical: 8, textAlign: "center" },
+  animation: { width: 320, height: 320, marginTop: 30 },
+  focusContainer: {
+    marginTop: 30,
+    width: "100%",
     backgroundColor: "#fff",
-  },
-  nameText: {
-    color: "#fff",
-    fontSize: 22,
-    fontWeight: "bold",
-  },
-  roleText: {
-    color: "#EAF2FF",
-    fontSize: 16,
-    marginTop: 3,
-  },
-  deptText: {
-    color: "#EAF2FF",
-    fontSize: 15,
-    marginTop: 2,
-  },
-  ratingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 6,
-  },
-  ratingText: {
-    color: "#fff",
-    marginLeft: 8,
-    fontSize: 15,
-  },
-  animationContainer: {
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  statsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 25,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    paddingVertical: 25,
-    marginHorizontal: 5,
-    alignItems: "center",
-    elevation: 4,
-  },
-  cardTitle: {
-    fontSize: 15,
-    color: "#666",
-    marginTop: 5,
-  },
-  cardValue: {
-    fontSize: 26,
-    fontWeight: "bold",
-    color: "#007AFF",
-    marginTop: 3,
-  },
-  announcementSection: {
-    marginBottom: 30,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 10,
-    color: "#333",
-  },
-  announcementCard: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
+    borderRadius: 10,
     padding: 15,
-    marginBottom: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 4,
     elevation: 3,
   },
-  announcementTitle: {
-    fontSize: 17,
-    fontWeight: "bold",
-    color: "#007AFF",
-    marginBottom: 5,
-  },
-  announcementDesc: {
-    fontSize: 15,
-    color: "#555",
-  },
+  focusHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  focusTitle: { fontSize: 20, fontWeight: "bold", color: "#D9534F", marginBottom: 10 },
+  sliderContainer: { marginBottom: 10 },
+  sliderLabel: { fontSize: 16, fontWeight: "500", color: "#333", marginBottom: 5 },
+  studentCard: { paddingVertical: 10, borderBottomColor: "#eee", borderBottomWidth: 1 },
+  studentName: { fontSize: 18, fontWeight: "600", color: "#333" },
+  studentDetails: { fontSize: 16, color: "#555", marginTop: 2 },
 });
