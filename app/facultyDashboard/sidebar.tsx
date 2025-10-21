@@ -50,7 +50,9 @@ const FacultySidebar: React.FC<Props> = ({
       <ScrollView showsVerticalScrollIndicator={false}>
         <Text style={styles.sidebarTitle}>Faculty Menu</Text>
 
-        {(["Home","Marks","studyMaterials","Announcements","Feedback"] as FacultySidebarOption[]).map((opt) => (
+        {(
+          ["Home", "Marks", "studyMaterials", "Announcements", "Feedback"] as FacultySidebarOption[]
+        ).map((opt) => (
           <TouchableOpacity
             key={opt}
             style={styles.sidebarBtn}
@@ -83,7 +85,7 @@ const FacultySidebar: React.FC<Props> = ({
           </TouchableOpacity>
         ))}
 
-        {/* Logout */}
+        {/* Logout Button */}
         <TouchableOpacity
           style={[
             styles.sidebarBtn,
@@ -113,15 +115,19 @@ const styles = StyleSheet.create({
     width: 250,
     zIndex: 10,
     elevation: 10,
-    padding: 15,
-    marginTop: 20,
+    paddingHorizontal: 15,
+    paddingTop: 50,
   },
-  sidebarBtn: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
+  sidebarBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+  },
   sidebarTitle: {
     fontSize: 18,
     fontWeight: "bold",
     color: "#fff",
-    marginBottom: 12,
+    marginBottom: 15,
     textAlign: "center",
   },
 });

@@ -1,21 +1,23 @@
 import React, { useState, useRef } from "react";
 import {
   View,
-  ScrollView,
-  Animated,
+  Text,
   StyleSheet,
   TouchableOpacity,
-  Text,
+  Animated,
+  ScrollView,
+  Alert,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
+import FacultySidebar from "./sidebar";
 
-import Sidebar from "../facultyDashboard/sidebar";
+// Import your screens
 import Home from "./home";
-import MarksScreen from "./Marks";
+import Marks from "./Marks";
+import StudyMaterials from "./studyMaterials";
 import Announcements from "./announcements";
 import Feedback from "./feedback";
-import StudyMaterials from "./studyMaterials";
 
 type FacultySidebarOption =
   | "Home"
@@ -25,19 +27,27 @@ type FacultySidebarOption =
   | "Feedback";
 
 export default function FacultyDashboard() {
-  const router = useRouter();
   const [sidebarOption, setSidebarOption] =
     useState<FacultySidebarOption>("Home");
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // start hidden
-  const slideAnim = useRef(new Animated.Value(-250)).current; // offscreen
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const slideAnim = useRef(new Animated.Value(-250)).current;
+  const router = useRouter();
 
-  const openSidebar = () => {
-    setIsSidebarOpen(true);
-    Animated.timing(slideAnim, {
-      toValue: 0,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
+  const toggleSidebar = () => {
+    if (isSidebarOpen) {
+      Animated.timing(slideAnim, {
+        toValue: -250,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setIsSidebarOpen(false));
+    } else {
+      setIsSidebarOpen(true);
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }
   };
 
   const closeSidebar = () => {
@@ -48,27 +58,30 @@ export default function FacultyDashboard() {
     }).start(() => setIsSidebarOpen(false));
   };
 
+  // ✅ Working logout function
   const handleLogout = async () => {
     try {
-      await AsyncStorage.clear();
-      router.replace("/login");
-    } catch (e) {
-      console.log("Logout error:", e);
+      await AsyncStorage.removeItem("facultyLoggedIn");
+      Alert.alert("Logout", "You have been logged out successfully!");
+      router.replace("/"); // go back to login page
+    } catch (error) {
+      console.error("Logout error:", error);
+      Alert.alert("Error", "Failed to logout. Please try again.");
     }
   };
 
-  const renderContent = () => {
+  const renderScreen = () => {
     switch (sidebarOption) {
       case "Home":
         return <Home />;
       case "Marks":
-        return <MarksScreen />;
+        return <Marks />;
+      case "studyMaterials":
+        return <StudyMaterials />;
       case "Announcements":
         return <Announcements />;
       case "Feedback":
         return <Feedback />;
-      case "studyMaterials":
-        return <StudyMaterials />;
       default:
         return <Home />;
     }
@@ -76,8 +89,16 @@ export default function FacultyDashboard() {
 
   return (
     <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={toggleSidebar}>
+          <Text style={styles.menuIcon}>☰</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Faculty Dashboard</Text>
+      </View>
+
       {/* Sidebar */}
-      <Sidebar
+      <FacultySidebar
         sidebarOption={sidebarOption}
         setSidebarOption={setSidebarOption}
         isSidebarOpen={isSidebarOpen}
@@ -86,37 +107,35 @@ export default function FacultyDashboard() {
         closeSidebar={closeSidebar}
       />
 
-      {/* Overlay */}
-      {isSidebarOpen && (
-        <TouchableOpacity style={styles.overlay} onPress={closeSidebar} />
-      )}
-
-      {/* Main content */}
-      <ScrollView style={styles.mainContent}>
-        {/* Menu button */}
-        {!isSidebarOpen && (
-          <TouchableOpacity onPress={openSidebar} style={styles.menuBtn}>
-            <Text style={{ fontSize: 22 }}>☰</Text>
-          </TouchableOpacity>
-        )}
-
-        {renderContent()}
-      </ScrollView>
+      {/* Main Content */}
+      <ScrollView style={styles.contentContainer}>{renderScreen()}</ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f0f2f5" },
-  mainContent: { flex: 1, padding: 10 },
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    zIndex: 5,
+  container: {
+    flex: 1,
+    backgroundColor: "#f0f4f8",
   },
-  menuBtn: { padding: 10 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 16,
+    backgroundColor: "#0758afff",
+  },
+  menuIcon: {
+    fontSize: 26,
+    color: "#fff",
+    marginRight: 10,
+  },
+  headerTitle: {
+    fontSize: 18,
+    color: "#fff",
+    fontWeight: "bold",
+  },
+  contentContainer: {
+    flex: 1,
+    padding: 16,
+  },
 });
