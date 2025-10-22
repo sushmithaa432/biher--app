@@ -183,6 +183,18 @@ export default function StudentDashboard() {
         return (
           <Text style={styles.placeholder}>No Content Available</Text>
         );
+        case "StudyMaterials":
+  return (
+    <StudyMaterials
+      onSubjectClick={(subjectName) => {
+        router.push({
+          pathname: "/studentdashboard/NoteViewer",
+          params: { subject: subjectName },
+        });
+      }}
+    />
+  );
+
     }
   };
 

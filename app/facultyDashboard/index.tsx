@@ -7,6 +7,7 @@ import {
   Animated,
   ScrollView,
   Alert,
+  TouchableWithoutFeedback, // 👈 added
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
@@ -33,18 +34,20 @@ export default function FacultyDashboard() {
   const slideAnim = useRef(new Animated.Value(-250)).current;
   const router = useRouter();
 
+  const animationSpeed = 130;
+
   const toggleSidebar = () => {
     if (isSidebarOpen) {
       Animated.timing(slideAnim, {
         toValue: -250,
-        duration: 300,
+        duration: 100,
         useNativeDriver: true,
       }).start(() => setIsSidebarOpen(false));
     } else {
       setIsSidebarOpen(true);
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 300,
+        duration: 200,
         useNativeDriver: true,
       }).start();
     }
@@ -53,7 +56,7 @@ export default function FacultyDashboard() {
   const closeSidebar = () => {
     Animated.timing(slideAnim, {
       toValue: -250,
-      duration: 300,
+      duration: 200,
       useNativeDriver: true,
     }).start(() => setIsSidebarOpen(false));
   };
@@ -94,7 +97,7 @@ export default function FacultyDashboard() {
         <TouchableOpacity onPress={toggleSidebar}>
           <Text style={styles.menuIcon}>☰</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Faculty Dashboard</Text>
+        <Text style={styles.headerTitle}>Bharath Institute of Higher Education and Research</Text>
       </View>
 
       {/* Sidebar */}
@@ -106,6 +109,13 @@ export default function FacultyDashboard() {
         handleLogout={handleLogout}
         closeSidebar={closeSidebar}
       />
+
+      {/* Overlay when sidebar open 👇 */}
+      {isSidebarOpen && (
+        <TouchableWithoutFeedback onPress={closeSidebar}>
+          <View style={styles.overlay} />
+        </TouchableWithoutFeedback>
+      )}
 
       {/* Main Content */}
       <ScrollView style={styles.contentContainer}>{renderScreen()}</ScrollView>
@@ -133,6 +143,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: "#fff",
     fontWeight: "bold",
+  },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    zIndex: 1
   },
   contentContainer: {
     flex: 1,

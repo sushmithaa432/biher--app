@@ -1,73 +1,63 @@
-import React, { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  RefreshControl,
-  Image,
-} from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useState } from "react";
+import { View, Text, StyleSheet, FlatList } from "react-native";
+
+const sampleAnnouncements = [
+  {
+    id: "1",
+    faculty: "Dr. S. Ramesh Kumar",
+    title: "Semester Exam Schedule Released",
+    content:
+      "The exam schedule for the current semester has been released. Please check your emails or the university portal for details.",
+    date: "2025-10-21",
+  },
+  {
+    id: "2",
+    faculty: "Prof. M. Anitha",
+    title: "New Course Material Uploaded",
+    content:
+      "Study materials for 'Data Structures' have been uploaded in the Study Materials section. Make sure to download them before the next class.",
+    date: "2025-10-19",
+  },
+  {
+    id: "3",
+    faculty: "Dr. K. Venkatesh",
+    title: "Holiday Notification",
+    content:
+      "The university will remain closed on 24th October 2025 due to a public holiday.",
+    date: "2025-10-18",
+  },
+];
 
 const Announcements = () => {
-  const [announcements, setAnnouncements] = useState<
-    { id: string; title: string; content: string; date: string }[]
-  >([]);
-  const [refreshing, setRefreshing] = useState(false);
+  const [announcements] = useState(sampleAnnouncements);
 
-  // Load announcements from AsyncStorage
-  const loadAnnouncements = async () => {
-    try {
-      const data = await AsyncStorage.getItem("announcements");
-      if (data) {
-        setAnnouncements(JSON.parse(data));
-      } else {
-        setAnnouncements([]);
-      }
-    } catch (error) {
-      console.log("Error loading announcements:", error);
-    }
-  };
-
-  useEffect(() => {
-    loadAnnouncements();
-  }, []);
-
-  // Pull-to-refresh
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await loadAnnouncements();
-    setRefreshing(false);
+  const isRecent = (dateStr: string) => {
+    const today = new Date();
+    const annDate = new Date(dateStr);
+    const diffTime = today.getTime() - annDate.getTime();
+    const diffDays = diffTime / (1000 * 3600 * 24);
+    return diffDays <= 3;
   };
 
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>📢 Announcements</Text>
 
-      {announcements.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Image
-            source={require("../../assets/no data.json")}
-            style={styles.emptyImage}
-          />
-          <Text style={styles.emptyText}>No announcements yet</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={announcements}
-          keyExtractor={(item) => item.id}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-          }
-          renderItem={({ item }) => (
-            <View style={styles.card}>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.content}>{item.content}</Text>
-              <Text style={styles.date}>{item.date}</Text>
+      <FlatList
+        data={announcements}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.title}>📢 {item.title}</Text>
+              {isRecent(item.date) && <Text style={styles.newBadge}>NEW</Text>}
             </View>
-          )}
-        />
-      )}
+            <Text style={styles.faculty}>From: {item.faculty}</Text>
+            <Text style={styles.content}>{item.content}</Text>
+            <Text style={styles.date}>{item.date}</Text>
+          </View>
+        )}
+      />
     </View>
   );
 };
@@ -91,32 +81,23 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 3,
   },
-  title: { fontSize: 16, fontWeight: "bold", color: "#000" },
-  content: { fontSize: 14, color: "#444", marginTop: 5 },
-  date: {
-    fontSize: 12,
-    color: "#888",
-    marginTop: 8,
-    textAlign: "right",
-  },
-  emptyContainer: {
-    flex: 1,
+  cardHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    marginTop: 100,
+    justifyContent: "space-between",
   },
-  emptyImage: {
-    width: 150,
-    height: 150,
-    resizeMode: "contain",
-    opacity: 0.7,
+  newBadge: {
+    color: "#fff",
+    backgroundColor: "#ff5252",
+    fontSize: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
-  emptyText: {
-    fontSize: 15,
-    color: "#777",
-    marginTop: 10,
-    fontStyle: "italic",
-  },
+  faculty: { fontSize: 13, fontWeight: "600", color: "#1976d2", marginTop: 4 },
+  title: { fontSize: 16, fontWeight: "bold", color: "#000" },
+  content: { fontSize: 14, color: "#444", marginTop: 6 },
+  date: { fontSize: 12, color: "#888", marginTop: 8, textAlign: "right" },
 });
 
 export default Announcements;

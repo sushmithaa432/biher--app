@@ -1,3 +1,4 @@
+// app/studentdashboard/studyMaterials.tsx
 import React, { useState, useRef, useEffect } from "react";
 import {
   View,
@@ -44,19 +45,25 @@ const notes = [
 const getFileIcon = (title: string) => {
   const ext = title.split(".").pop()?.toLowerCase();
   switch (ext) {
-    case "pdf": return pdfIcon;
+    case "pdf":
+      return pdfIcon;
     case "doc":
-    case "docx": return docIcon;
+    case "docx":
+      return docIcon;
     case "ppt":
-    case "pptx": return pptIcon;
-    case "txt": return txtIcon;
-    default: return linkIcon;
+    case "pptx":
+      return pptIcon;
+    case "txt":
+      return txtIcon;
+    default:
+      return linkIcon;
   }
 };
 
-const Dashboard = () => {
+const StudyMaterials = () => {
   const { width: screenWidth } = useWindowDimensions();
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [headingWidth, setHeadingWidth] = useState(0);
 
   // Subject card scaling
@@ -92,7 +99,12 @@ const Dashboard = () => {
 
   const subjectCardWidth = screenWidth >= 1440 ? 360 : screenWidth >= 1024 ? 280 : 160;
   const subjectCardHeight = screenWidth >= 1440 ? 240 : screenWidth >= 1024 ? 210 : 180;
-  const numColumns = 3; // 3 subjects per row
+  const numColumns = 3;
+
+  // Filter notes by selected subject
+  const filteredNotes = selectedSubject
+    ? notes.filter((note) => note.subject === selectedSubject)
+    : [];
 
   return (
     <ScrollView style={styles.container}>
@@ -211,7 +223,6 @@ const Dashboard = () => {
             const itemsInLastRow = subjects.length % numColumns || numColumns;
             const isLastRow = currentRow === totalRows && itemsInLastRow !== numColumns;
 
-            // Center last row if it has fewer than 3 subjects
             const marginLeft = isLastRow && index % numColumns === 0
               ? (screenWidth - (subjectCardWidth + 8) * itemsInLastRow) / 2
               : 4;
@@ -219,6 +230,7 @@ const Dashboard = () => {
             return (
               <Pressable
                 key={item.id}
+                onPress={() => setSelectedSubject(item.name)}
                 onHoverIn={() => setHoveredSubject(item.id)}
                 onHoverOut={() => setHoveredSubject(null)}
                 style={{ marginLeft, marginRight: 4, marginBottom: 24 }}
@@ -249,6 +261,75 @@ const Dashboard = () => {
           })}
         </View>
       </View>
+
+      {/* Notes Section */}
+      {selectedSubject && (
+        <View style={{ marginHorizontal: 20, marginBottom: 40 }}>
+          <Text style={{ fontSize: 20, fontWeight: "700", color: "#1565c0", marginBottom: 12 }}>
+            Notes for {selectedSubject}
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {filteredNotes.map((note) => {
+              const isActive = note.id === activeNoteId;
+              const hoverAnim = useRef(new Animated.Value(0)).current;
+
+              const handleHoverIn = () => {
+                Animated.spring(hoverAnim, { toValue: 1, friction: 8, tension: 180, useNativeDriver: true }).start();
+              };
+              const handleHoverOut = () => {
+                Animated.spring(hoverAnim, { toValue: 0, friction: 10, tension: 180, useNativeDriver: true }).start();
+              };
+
+              const scale = hoverAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] });
+              const translateY = hoverAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -3] });
+              const shadowOpacity = isActive
+                ? 0.05
+                : hoverAnim.interpolate({ inputRange: [0, 1], outputRange: [1.9, 1.25] });
+              const shadowRadius = isActive
+                ? 18
+                : hoverAnim.interpolate({ inputRange: [0, 1], outputRange: [8, 19] });
+
+              return (
+                <Pressable
+                  key={note.id}
+                  onPress={() => setActiveNoteId(note.id)}
+                  onHoverIn={handleHoverIn}
+                  onHoverOut={handleHoverOut}
+                  style={{ marginRight: cardMargin }}
+                >
+                  <Animated.View
+                    style={[
+                      styles.noteCard,
+                      {
+                        width: dynamicNoteWidth,
+                        height: noteCardHeight,
+                        backgroundColor: isActive ? "#e0f2ff" : "#fff",
+                        borderRadius: 16,
+                        transform: [{ scale }, { translateY }],
+                        shadowOpacity,
+                        shadowRadius,
+                      },
+                    ]}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                      <Image
+                        source={getFileIcon(note.title)}
+                        style={[styles.noteIcon, { tintColor: isActive ? "#1565c0" : undefined }]}
+                      />
+                      <Text style={[styles.noteTitle, isActive ? styles.noteTitleActive : {}]} numberOfLines={1}>
+                        {note.title.replace(/\.[^/.]+$/, "")}
+                      </Text>
+                    </View>
+                    <Text style={[styles.noteSubject, isActive ? styles.noteSubjectActive : {}]} numberOfLines={1}>
+                      {note.subject}
+                    </Text>
+                  </Animated.View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
     </ScrollView>
   );
 };
@@ -285,16 +366,7 @@ const styles = StyleSheet.create({
   headingThreeLines: { flexDirection: "column", alignItems: "flex-start" },
   premiumHeading: { fontSize: 22, fontWeight: "700", color: "#1E3A8A", letterSpacing: 0.5 },
   leftFade: { position: "absolute", left: 0, top: 0, bottom: 0, zIndex: 4, backgroundColor: "#fff" },
-  noteCard: {
-    borderRadius: 16,
-    padding: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 6},
-    elevation: 9,
-    backgroundColor: "#fff",
-  },
+  noteCard: { borderRadius: 16, padding: 8, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOffset: { width: 0, height: 6}, elevation: 9, backgroundColor: "#fff" },
   shadowGradient: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.05)", borderRadius: 16, bottom: -4 },
   noteIcon: { width: 32, height: 32, marginRight: 6 },
   noteTitle: { fontSize: 14, fontWeight: "500", color: "#333" },
@@ -309,4 +381,4 @@ const styles = StyleSheet.create({
   overlayText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
 });
 
-export default Dashboard;
+export default StudyMaterials;
