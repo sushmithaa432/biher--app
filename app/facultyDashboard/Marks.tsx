@@ -1,256 +1,531 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
-  TextInput,
-  TouchableOpacity,
   ScrollView,
+  TouchableOpacity,
   StyleSheet,
-  Alert,
-  Switch,
+  TextInput,
+  Platform,
+  useWindowDimensions,
+  FlatList,
+  Animated,
 } from "react-native";
-import Modal from "react-native-modal";
+import { Ionicons } from "@expo/vector-icons";
 import * as XLSX from "xlsx";
-import * as FileSystem from "expo-file-system";
-import * as Sharing from "expo-sharing";
+import { saveAs } from "file-saver";
+import Slider from "@react-native-community/slider";
 
-const subjectsList = [
-  { id: "1", name: "Data Structures" },
-  { id: "2", name: "Database Systems" },
-  { id: "3", name: "Operating Systems" },
-];
+export default function Marks() {
+  const { width: screenWidth } = useWindowDimensions();
+  const [students, setStudents] = useState<any[]>([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState("Data Structures");
+  const [subjectDropdown, setSubjectDropdown] = useState(false);
+  const [tooltip, setTooltip] = useState<string | null>(null);
 
-const columnsList = [
-  "CLA1",
-  "CLA2",
-  "CLA3",
-  "A1",
-  "A2",
-  "A3",
-  "Semester",
-  "Final",
-];
+  const [internalFormula, setInternalFormula] = useState("CLA1+CLA2+CLA3");
+  const [finalFormula, setFinalFormula] = useState(
+    "Internal+Semester+CLA1+CLA2+CLA3+A1+A2+A3"
+  );
 
-// Generate unique students for each subject
-const generateStudentsForSubject = (subjectId: string) => {
-  return Array.from({ length: 50 }, (_, i) => {
-    const base = (parseInt(subjectId) - 1) * 100;
-    return {
-      id: `${subjectId}-${i + 1}`,
-      name: `Student ${base + i + 1}`,
-      rollNo: `IT${base + i + 1}`,
-      marks: {
-        cla1: "",
-        cla2: "",
-        cla3: "",
-        assign1: "",
-        assign2: "",
-        assign3: "",
-        semester: "",
-        final: "",
-      },
-    };
-  });
-};
+  const [editingFormulaField, setEditingFormulaField] = useState<"internal" | "final" | null>(null);
+  const [editingFormulaValue, setEditingFormulaValue] = useState("");
+  const [textWidth, setTextWidth] = useState(120);
 
-export default function MarksScreen() {
-  const [selectedSubject, setSelectedSubject] = useState(subjectsList[0].id);
+  const [downloadDropdown, setDownloadDropdown] = useState(false);
+  const [selectedExams, setSelectedExams] = useState<string[]>([]);
 
-  const [subjectStudents, setSubjectStudents] = useState({
-    "1": generateStudentsForSubject("1"),
-    "2": generateStudentsForSubject("2"),
-    "3": generateStudentsForSubject("3"),
-  });
+  const subjectsList = ["Data Structures", "Database Systems", "AI"];
+  const examOptions = ["CLA1", "CLA2", "CLA3", "A1", "A2", "A3"];
 
-  const [modalVisible, setModalVisible] = useState(false);
-  const [selectedColumns, setSelectedColumns] = useState<string[]>([...columnsList]);
+  const fixedColumns = 3;
+  const totalColumns = fixedColumns + examOptions.length + 4; // Internal, Semester, Final, Grade
+  const flexibleWidth = (screenWidth - fixedColumns * 100) / (totalColumns - fixedColumns);
+  const fixedCellWidth = 100;
 
-  const students = subjectStudents[selectedSubject];
+  useEffect(() => {
+    const initialData = Array.from({ length: 10 }).map((_, i) => ({
+      id: i + 1,
+      name: `Student ${i + 1}`,
+      rollNo: `IT${i + 1}`,
+      CLA1: Math.floor(Math.random() * 50),
+      CLA2: Math.floor(Math.random() * 50),
+      CLA3: Math.floor(Math.random() * 50),
+      A1: Math.floor(Math.random() * 50),
+      A2: Math.floor(Math.random() * 50),
+      A3: Math.floor(Math.random() * 50),
+      Internal: Math.floor(Math.random() * 30),
+      Semester: Math.floor(Math.random() * 50),
+    }));
+    setStudents(initialData);
+  }, []);
 
-  // Update marks for selected student
-  const handleMarkChange = (studentId: string, field: string, value: string) => {
-    setSubjectStudents((prev) => {
-      const updated = { ...prev };
-      updated[selectedSubject] = updated[selectedSubject].map((student) =>
-        student.id === studentId
-          ? { ...student, marks: { ...student.marks, [field]: value } }
-          : student
-      );
-      return updated;
-    });
+  const toggleEdit = () => setIsEditing(!isEditing);
+
+  const updateMark = (id: number, field: string, value: string) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, [field]: value.replace(/[^0-9]/g, "") } : s))
+    );
   };
 
-  // Save marks
-  const handleSubmit = () => {
-    const allFilled = students.every((s) =>
-      Object.values(s.marks).every((val) => val !== "")
+  const handleSave = () => alert("Marks saved successfully!");
+
+  const evaluateFormula = (formula: string, s: any) => {
+    try {
+      const formulaStr = formula.replace(/\b([A-Za-z0-9]+)\b/g, (match) => s[match] ?? 0);
+      // eslint-disable-next-line no-eval
+      return eval(formulaStr);
+    } catch {
+      return 0;
+    }
+  };
+
+  const getGrade = (total: number) => {
+    if (total >= 90) return "A+";
+    if (total >= 80) return "A";
+    if (total >= 70) return "B+";
+    if (total >= 60) return "B";
+    if (total >= 50) return "C";
+    return "F";
+  };
+
+  const toggleExamSelection = (exam: string) => {
+    setSelectedExams((prev) =>
+      prev.includes(exam) ? prev.filter((e) => e !== exam) : [...prev, exam]
     );
-    if (!allFilled) {
-      Alert.alert("Incomplete", "Please enter marks for all students!");
+  };
+
+  const handleDownload = () => {
+    if (selectedExams.length === 0) {
+      alert("Select at least one exam to download!");
       return;
     }
-    Alert.alert("✅ Success", `Marks saved for ${subjectsList.find(s => s.id === selectedSubject)?.name}`);
-  };
-
-  // Toggle column selection
-  const toggleColumn = (col: string) => {
-    if (selectedColumns.includes(col)) {
-      setSelectedColumns(selectedColumns.filter((c) => c !== col));
-    } else {
-      setSelectedColumns([...selectedColumns, col]);
-    }
-  };
-
-  // Download selected columns as Excel
-  const downloadExcel = async () => {
-    const data = students.map((s) => {
-      const row: any = {
-        Name: s.name,
-        RollNo: s.rollNo,
-      };
-      selectedColumns.forEach((col) => {
-        switch (col) {
-          case "CLA1": row.CLA1 = s.marks.cla1; break;
-          case "CLA2": row.CLA2 = s.marks.cla2; break;
-          case "CLA3": row.CLA3 = s.marks.cla3; break;
-          case "A1": row.A1 = s.marks.assign1; break;
-          case "A2": row.A2 = s.marks.assign2; break;
-          case "A3": row.A3 = s.marks.assign3; break;
-          case "Semester": row.Semester = s.marks.semester; break;
-          case "Final": row.Final = s.marks.final; break;
-        }
-      });
-      return row;
-    });
 
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(data);
-    XLSX.utils.book_append_sheet(wb, ws, subjectsList.find(s => s.id === selectedSubject)?.name || "Sheet1");
-    const wbout = XLSX.write(wb, { type: "base64", bookType: "xlsx" });
 
-    const uri = FileSystem.cacheDirectory + `${selectedSubject}_marks.xlsx`;
-    await FileSystem.writeAsStringAsync(uri, wbout, { encoding: FileSystem.EncodingType.Base64 });
-    await Sharing.shareAsync(uri, { mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    setModalVisible(false);
+    selectedExams.forEach((exam) => {
+      const dataToExport = students.map((s) => {
+        let value: number | string;
+
+        if (examOptions.includes(exam)) value = s[exam];
+        else if (exam === "Internal") value = evaluateFormula(internalFormula, s);
+        else if (exam === "Final")
+          value = evaluateFormula(finalFormula, { ...s, Internal: evaluateFormula(internalFormula, s) });
+        else if (exam === "Semester") value = s.Semester;
+        else return null;
+
+        return {
+          ID: s.id,
+          Name: s.name,
+          RollNo: s.rollNo,
+          [exam]: value,
+        };
+      }).filter(Boolean);
+
+      const ws = XLSX.utils.json_to_sheet(dataToExport);
+      XLSX.utils.book_append_sheet(wb, ws, exam);
+    });
+
+    const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const blob = new Blob([wbout], { type: "application/octet-stream" });
+    saveAs(blob, `Selected_Exams_Marks.xlsx`);
+    setDownloadDropdown(false);
+    setSelectedExams([]);
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f9fafb" }}>
-      <ScrollView contentContainerStyle={styles.container}>
-        
-        {/* Header + Buttons at Top */}
-        <View style={styles.headerRowTop}>
-          <Text style={styles.header}>Faculty Marks Entry</Text>
-          <View style={{ flexDirection: "row" }}>
-            <TouchableOpacity style={[styles.buttonSmall, { backgroundColor: "#10b981", marginRight: 8 }]} onPress={() => setModalVisible(true)}>
-              <Text style={styles.buttonTextSmall}>Download</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.buttonSmall, { backgroundColor: "#2563eb" }]} onPress={handleSubmit}>
-              <Text style={styles.buttonTextSmall}>Save</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+    <ScrollView style={styles.container}>
+      {/* Overlay */}
+      {subjectDropdown && (
+        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setSubjectDropdown(false)} />
+      )}
 
-        {/* Subject Selector */}
-        <Text style={styles.subTitle}>Select Subject</Text>
-        <View style={styles.subjectContainer}>
-          {subjectsList.map((subj) => (
+      {/* Top Bar */}
+      <View style={{ zIndex: 1000 }}>
+        <View style={styles.topBar}>
+          {/* Subject Dropdown */}
+          <View style={{ position: "relative" }}>
             <TouchableOpacity
-              key={subj.id}
-              style={[
-                styles.subjectButton,
-                selectedSubject === subj.id ? styles.selectedSubject : {},
-              ]}
-              onPress={() => setSelectedSubject(subj.id)}
+              onPress={() => setSubjectDropdown(!subjectDropdown)}
+              style={styles.subjectBtn}
             >
-              <Text
-                style={[
-                  styles.subjectText,
-                  selectedSubject === subj.id ? styles.selectedSubjectText : {},
-                ]}
-              >
-                {subj.name}
-              </Text>
+              <Text style={styles.title}>{selectedSubject}</Text>
+              <Ionicons name="chevron-down-outline" size={18} color="white" />
             </TouchableOpacity>
-          ))}
-        </View>
 
-        {/* Table */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <View>
-            {/* Table Header */}
-            <View style={[styles.row, styles.headerRow]}>
-              <Text style={[styles.cell, styles.headerCell, { width: 60 }]}>#</Text>
-              <Text style={[styles.cell, styles.headerCell, { width: 150 }]}>Name</Text>
-              <Text style={[styles.cell, styles.headerCell, { width: 100 }]}>Roll No</Text>
-              {columnsList.map((title) => (
-                <Text key={title} style={[styles.cell, styles.headerCell, { width: 90 }]}>{title}</Text>
-              ))}
-            </View>
-
-            {/* Student Rows */}
-            {students.map((student, index) => (
-              <View key={student.id} style={[styles.row, index % 2 ? { backgroundColor: "#f1f5f9" } : {}]}>
-                <Text style={[styles.cell, { width: 60 }]}>{index + 1}</Text>
-                <Text style={[styles.cell, { width: 150 }]}>{student.name}</Text>
-                <Text style={[styles.cell, { width: 100 }]}>{student.rollNo}</Text>
-                {Object.keys(student.marks).map((field) => (
-                  <TextInput
-                    key={field}
-                    style={[styles.cellInput, { width: 90 }]}
-                    keyboardType="numeric"
-                    value={student.marks[field as keyof typeof student.marks]}
-                    onChangeText={(value) => handleMarkChange(student.id, field, value)}
-                    placeholder="-"
-                  />
+            {subjectDropdown && (
+              <View style={styles.subjectDropdown}>
+                {subjectsList.map((subj) => (
+                  <TouchableOpacity
+                    key={subj}
+                    style={styles.examOption}
+                    onPress={() => {
+                      setSelectedSubject(subj);
+                      setSubjectDropdown(false);
+                    }}
+                  >
+                    <Text style={styles.examText}>{subj}</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
-            ))}
+            )}
           </View>
-        </ScrollView>
 
-        {/* Modal for column selection */}
-        <Modal isVisible={modalVisible}>
-          <View style={{ backgroundColor: "#fff", padding: 20, borderRadius: 10 }}>
-            <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 10 }}>Select Columns to Export</Text>
-            {columnsList.map((col) => (
-              <View key={col} style={{ flexDirection: "row", alignItems: "center", marginVertical: 4 }}>
-                <Switch value={selectedColumns.includes(col)} onValueChange={() => toggleColumn(col)} />
-                <Text style={{ marginLeft: 10 }}>{col}</Text>
+          {/* Icons */}
+          <View style={styles.iconRow}>
+            {[
+              {
+                icon: isEditing ? "close-outline" : "create-outline",
+                tooltipText: isEditing ? "Cancel Edit" : "Edit",
+                onPress: toggleEdit,
+                bg: "#f1b072ff",
+              },
+              {
+                icon: "save-outline",
+                tooltipText: "Save",
+                onPress: handleSave,
+                bg: "#7d6ba8ff",
+              },
+              {
+                icon: "download-outline",
+                tooltipText: "Download",
+                onPress: () => setDownloadDropdown(!downloadDropdown),
+                bg: "#12be76ff",
+              },
+            ].map((item, idx) => (
+              <View key={idx} style={{ position: "relative", marginLeft: idx === 0 ? 0 : 10 }}>
+                <TouchableOpacity
+                  style={[styles.iconBtn, { backgroundColor: item.bg }]}
+                  onPress={item.onPress}
+                  {...(Platform.OS === "web"
+                    ? { onMouseEnter: () => setTooltip(item.tooltipText), onMouseLeave: () => setTooltip(null) }
+                    : { onPressIn: () => setTooltip(item.tooltipText), onPressOut: () => setTooltip(null) })}
+                >
+                  <Ionicons name={item.icon as any} size={22} color="white" />
+                </TouchableOpacity>
+
+                {tooltip === item.tooltipText && (
+                  <View style={styles.tooltip}>
+                    <Text style={{ color: "black", fontSize: 12 }}>{item.tooltipText}</Text>
+                  </View>
+                )}
+
+                {item.icon === "download-outline" && downloadDropdown && (
+                  <View style={styles.downloadDropdown}>
+                    {["CLA1","CLA2","CLA3","A1","A2","A3","Internal","Semester","Final"].map((exam) => (
+                      <TouchableOpacity
+                        key={exam}
+                        style={[styles.downloadOption, selectedExams.includes(exam) && { backgroundColor: "#d1d5db" }]}
+                        onPress={() => toggleExamSelection(exam)}
+                      >
+                        <Text>{exam}</Text>
+                      </TouchableOpacity>
+                    ))}
+                    <TouchableOpacity
+                      style={[styles.downloadOption, { backgroundColor: "#7d6ba8ff", marginTop: 5 }]}
+                      onPress={handleDownload}
+                    >
+                      <Text style={{ color: "white" }}>Download</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             ))}
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 20 }}>
-              <TouchableOpacity style={[styles.buttonSmall, { flex: 0.45 }]} onPress={() => setModalVisible(false)}>
-                <Text style={styles.buttonTextSmall}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.buttonSmall, { flex: 0.45, backgroundColor: "#10b981" }]} onPress={downloadExcel}>
-                <Text style={styles.buttonTextSmall}>Download</Text>
-              </TouchableOpacity>
-            </View>
           </View>
-        </Modal>
+        </View>
+      </View>
 
+      {/* Table */}
+      <ScrollView horizontal>
+        <View>
+          {/* Header */}
+          <View style={[styles.row, styles.stickyHeader]}>
+            <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>#</Text>
+            <Text style={[styles.cell, { width: fixedCellWidth }]}>Name</Text>
+            <Text style={[styles.cell, { width: fixedCellWidth }]}>Roll No</Text>
+
+            {examOptions.map((exam) => (
+              <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}>{exam}</Text>
+            ))}
+
+            <View style={[styles.cell, { width: flexibleWidth }]}>
+              <Text>Internal</Text>
+              {isEditing && editingFormulaField === "internal" && (
+                <TextInput
+                  value={editingFormulaValue}
+                  onChangeText={(text) => {
+                    setEditingFormulaValue(text);
+                    setTextWidth(Math.max(60, text.length * 8));
+                  }}
+                  onBlur={() => {
+                    setInternalFormula(editingFormulaValue);
+                    setEditingFormulaField(null);
+                  }}
+                  autoFocus
+                  style={[styles.popupInput, { width: textWidth }]}
+                />
+              )}
+              {isEditing && editingFormulaField !== "internal" && (
+                <TouchableOpacity
+                  style={styles.formulaBox}
+                  onPress={() => {
+                    setEditingFormulaField("internal");
+                    setEditingFormulaValue(internalFormula);
+                    setTextWidth(120);
+                  }}
+                >
+                  <Text numberOfLines={1} ellipsizeMode="tail">{internalFormula}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <Text style={[styles.cell, { width: flexibleWidth }]}>Semester</Text>
+
+            <View style={[styles.cell, { width: flexibleWidth }]}>
+              <Text>Final</Text>
+              {isEditing && editingFormulaField === "final" && (
+                <TextInput
+                  value={editingFormulaValue}
+                  onChangeText={(text) => {
+                    setEditingFormulaValue(text);
+                    setTextWidth(Math.max(60, text.length * 8));
+                  }}
+                  onBlur={() => {
+                    setFinalFormula(editingFormulaValue);
+                    setEditingFormulaField(null);
+                  }}
+                  autoFocus
+                  style={[styles.popupInput, { width: textWidth }]}
+                />
+              )}
+              {isEditing && editingFormulaField !== "final" && (
+                <TouchableOpacity
+                  style={styles.formulaBox}
+                  onPress={() => {
+                    setEditingFormulaField("final");
+                    setEditingFormulaValue(finalFormula);
+                    setTextWidth(120);
+                  }}
+                >
+                  <Text numberOfLines={1} ellipsizeMode="tail">{finalFormula}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <Text style={[styles.cell, { width: flexibleWidth }]}>Grade</Text>
+          </View>
+
+          {/* Body */}
+          {students.map((s) => {
+            const internalTotal = evaluateFormula(internalFormula, s);
+            const finalTotal = evaluateFormula(finalFormula, { ...s, Internal: internalTotal });
+            const grade = getGrade(finalTotal);
+
+            const hasValue = examOptions.some((exam) => s[exam] > 0) || s.Internal > 0 || s.Semester > 0;
+
+            return (
+              <View
+                key={s.id}
+                style={[styles.row, hasValue && { backgroundColor: "#e0f2fe" }]}
+              >
+                <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>{s.id}</Text>
+                <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.name}</Text>
+                <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.rollNo}</Text>
+
+                {examOptions.map((exam) =>
+                  isEditing ? (
+                    <TextInput
+                      key={exam}
+                      style={[styles.inputCell, { width: flexibleWidth }]}
+                      value={String(s[exam])}
+                      keyboardType="numeric"
+                      onChangeText={(text) => updateMark(s.id, exam, text)}
+                    />
+                  ) : (
+                    <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}>{s[exam]}</Text>
+                  )
+                )}
+
+                {isEditing ? (
+                  <>
+                    <TextInput
+                      style={[styles.inputCell, { width: flexibleWidth }]}
+                      value={String(s.Internal)}
+                      keyboardType="numeric"
+                      onChangeText={(text) => updateMark(s.id, "Internal", text)}
+                    />
+                    <TextInput
+                      style={[styles.inputCell, { width: flexibleWidth }]}
+                      value={String(s.Semester)}
+                      keyboardType="numeric"
+                      onChangeText={(text) => updateMark(s.id, "Semester", text)}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text style={[styles.cell, { width: flexibleWidth }]}>{internalTotal}</Text>
+                    <Text style={[styles.cell, { width: flexibleWidth }]}>{s.Semester}</Text>
+                  </>
+                )}
+
+                <Text style={[styles.cell, { width: flexibleWidth }]}>{finalTotal}</Text>
+                <Text style={[styles.cell, { width: flexibleWidth }]}>{grade}</Text>
+              </View>
+            );
+          })}
+
+          {/* Average Pass Mark Row */}
+          <View style={[styles.row, { backgroundColor: "#fde68a" }]}>
+            <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>-</Text>
+            <Text style={[styles.cell, { width: fixedCellWidth }]}>Average</Text>
+            <Text style={[styles.cell, { width: fixedCellWidth }]}></Text>
+
+            {examOptions.map((exam) => {
+              const avg = Math.round(
+                students.reduce((sum, s) => sum + (s[exam] ?? 0), 0) / students.length
+              );
+              return <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}>{avg}</Text>;
+            })}
+
+            {/* Internal Avg */}
+            <Text style={[styles.cell, { width: flexibleWidth }]}>
+              {Math.round(
+                students.reduce((sum, s) => sum + evaluateFormula(internalFormula, s), 0) / students.length
+              )}
+            </Text>
+
+            {/* Semester Avg */}
+            <Text style={[styles.cell, { width: flexibleWidth }]}>
+              {Math.round(students.reduce((sum, s) => sum + (s.Semester ?? 0), 0) / students.length)}
+            </Text>
+
+            {/* Final Avg */}
+            <Text style={[styles.cell, { width: flexibleWidth }]}>
+              {Math.round(
+                students.reduce(
+                  (sum, s) => sum + evaluateFormula(finalFormula, { ...s, Internal: evaluateFormula(internalFormula, s) }),
+                  0
+                ) / students.length
+              )}
+            </Text>
+
+            <Text style={[styles.cell, { width: flexibleWidth }]}></Text>
+          </View>
+        </View>
       </ScrollView>
-    </View>
+
+      {/* Focus Area Section */}
+      <FocusArea students={students} examOptions={[...examOptions, "Internal", "Semester", "Final"]} />
+    </ScrollView>
   );
 }
 
-// Styles
+// Focus Area Component
+const FocusArea = ({ students, examOptions }: any) => {
+  const [showFocusArea, setShowFocusArea] = useState(true);
+  const [minMarks, setMinMarks] = useState(50);
+  const [selectedExam, setSelectedExam] = useState(examOptions[0] || "CLA1");
+
+  const filteredStudents = students.filter(
+    (s) => (s[selectedExam] ?? 0) <= minMarks
+  );
+
+  const animHeight = useRef(new Animated.Value(filteredStudents.length * 60)).current;
+
+  useEffect(() => {
+    Animated.timing(animHeight, {
+      toValue: filteredStudents.length * 60,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [minMarks, filteredStudents.length, selectedExam]);
+
+  return (
+    <View style={styles.focusContainer}>
+      <TouchableOpacity
+        onPress={() => setShowFocusArea(!showFocusArea)}
+        style={styles.focusHeader}
+      >
+        <Text style={styles.focusTitle}>Focus Area - Low Marks Students</Text>
+        <Ionicons
+          name={showFocusArea ? "chevron-up-outline" : "chevron-down-outline"}
+          size={24}
+          color="#D9534F"
+        />
+      </TouchableOpacity>
+
+      {showFocusArea && (
+        <View>
+          <View style={{ flexDirection: "row", marginBottom: 10, alignItems: "center" }}>
+            <Text style={{ fontSize: 16, fontWeight: "500", marginRight: 10 }}>Exam:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              {examOptions.map((exam: string) => (
+                <TouchableOpacity
+                  key={exam}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                    backgroundColor: selectedExam === exam ? "#D9534F" : "#eee",
+                    marginRight: 8,
+                  }}
+                  onPress={() => setSelectedExam(exam)}
+                >
+                  <Text style={{ color: selectedExam === exam ? "#fff" : "#000" }}>{exam}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Text>Min Marks: {minMarks}</Text>
+            <Slider
+              style={{ flex: 1, marginLeft: 10 }}
+              minimumValue={0}
+              maximumValue={100}
+              step={1}
+              value={minMarks}
+              onValueChange={setMinMarks}
+            />
+          </View>
+
+          <Animated.View style={{ maxHeight: animHeight, overflow: "hidden", marginTop: 10 }}>
+            {filteredStudents.map((s: any) => (
+              <View key={s.id} style={{ flexDirection: "row", justifyContent: "space-between", padding: 10, backgroundColor: "#f8d7da", marginBottom: 5, borderRadius: 6 }}>
+                <Text>{s.name} ({s.rollNo})</Text>
+                <Text>{s[selectedExam]}</Text>
+              </View>
+            ))}
+            {filteredStudents.length === 0 && <Text>No students under {minMarks} marks.</Text>}
+          </Animated.View>
+        </View>
+      )}
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
-  container: { padding: 12, paddingBottom: 100 },
-  headerRowTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  header: { fontSize: 22, fontWeight: "700", color: "#1e293b" },
-  subTitle: { fontSize: 16, fontWeight: "600", marginTop: 10, color: "#475569" },
-  subjectContainer: { flexDirection: "row", flexWrap: "wrap", marginVertical: 10 },
-  subjectButton: { backgroundColor: "#e2e8f0", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, margin: 4 },
-  selectedSubject: { backgroundColor: "#2563eb" },
-  subjectText: { color: "#334155", fontWeight: "600" },
-  selectedSubjectText: { color: "#fff" },
-  row: { flexDirection: "row", borderBottomWidth: 1, borderColor: "#e2e8f0", alignItems: "center" },
-  headerRow: { backgroundColor: "#2563eb" },
-  cell: { paddingVertical: 8, paddingHorizontal: 6, borderRightWidth: 1, borderColor: "#e2e8f0", textAlign: "center" },
-  headerCell: { color: "#fff", fontWeight: "700", textAlign: "center" },
-  cellInput: { borderWidth: 1, borderColor: "#cbd5e1", textAlign: "center", height: 35, borderRadius: 4, marginVertical: 4, backgroundColor: "#fff" },
-  buttonSmall: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8 },
-  buttonTextSmall: { color: "#fff", fontSize: 14, fontWeight: "700", textAlign: "center" },
+  container: { flex: 1, backgroundColor: "#fff" },
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 100 },
+  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 10, backgroundColor: "#fafafaff",marginBottom:18, marginTop: 18},
+  subjectBtn: { flexDirection: "row", alignItems: "center", backgroundColor: "#6366F1", padding: 8, borderRadius: 6 },
+  title: { color: "#fff", marginRight: 5 },
+  subjectDropdown: { position: "absolute", top: 40, left: 0, backgroundColor: "#fff", borderWidth: 1, borderColor: "#ccc", borderRadius: 6, zIndex: 1000 },
+  examOption: { padding: 8 },
+  examText: { color: "#000" },
+  iconRow: { flexDirection: "row", alignItems: "center" },
+  iconBtn: { padding: 10, borderRadius: 6 },
+  tooltip: { position: "absolute", bottom: 40, left: 0, backgroundColor: "#fff", padding: 5, borderRadius: 4, borderWidth: 1, borderColor: "#ccc" },
+  downloadDropdown: { position: "absolute", top: 50, right: 0, backgroundColor: "#fff", padding: 8, borderRadius: 6, borderWidth: 1, borderColor: "#ccc", zIndex: 1000 },
+  downloadOption: { padding: 8 },
+  row: { flexDirection: "row", borderBottomWidth: 1, borderColor: "#ccc", minHeight: 40, alignItems: "center" },
+  cell: { borderRightWidth: 1, borderColor: "#ccc", padding: 6, textAlign: "center" },
+  inputCell: { borderWidth: 1, borderColor: "#b0b0aaff", padding: 6, textAlign: "center" ,backgroundColor:"#f0eadfff"},
+  stickyHeader: { position: "sticky", top: 0, backgroundColor: "#f3f4f6", zIndex: 10 },
+  formulaBox: { padding: 4, borderWidth: 1, borderColor: "#ccc", borderRadius: 4, marginTop: 4 },
+  popupInput: { borderWidth: 1, borderColor: "#e6e3d0ff", borderRadius: 4, padding: 4 },
+  focusContainer: { margin: 10, padding: 10, borderWidth: 1, borderColor: "#ccc", borderRadius: 6, marginTop: 30},
+  focusHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  focusTitle: { fontWeight: "600", fontSize: 16, color: "#D9534F" },
 });

@@ -82,6 +82,7 @@ const FacultySidebar: React.FC<Props> = ({
               style={{
                 color: sidebarOption === opt ? activeColor : textColor,
                 fontWeight: sidebarOption === opt ? "bold" : "normal",
+                fontSize: 20,
               }}
             >
               {opt}
@@ -103,7 +104,7 @@ const FacultySidebar: React.FC<Props> = ({
             color="#fff"
             style={{ marginRight: 8 }}
           />
-          <Text style={{ color: "#fff", fontWeight: "bold" }}>Logout</Text>
+          <Text style={{ color: "#fff", fontWeight: "bold", fontSize: 18}}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
     </Animated.View>
@@ -119,8 +120,8 @@ const styles = StyleSheet.create({
     width: 250,
     zIndex: 10,
     elevation: 10,
-    paddingHorizontal: 15,
-    paddingTop: 50,
+    paddingTop: 10,
+    paddingHorizontal: 30,
   },
   logo: {
     width: 120,
@@ -130,12 +131,15 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     paddingTop: 0,
     alignSelf: "center",
-    borderRadius: 8, // optional
+    borderRadius: 8,
+    marginVertical: 10, 
+    paddingHorizontal: 50,
+    marginHorizontal: 40,// optional
   },
   sidebarBtn: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   sidebarTitle: {
     fontSize: 18,
@@ -143,6 +147,8 @@ const styles = StyleSheet.create({
     color: "#fff",
     marginBottom: 15,
     textAlign: "center",
+    paddingHorizontal: 50,
+    marginHorizontal: 40,
   },
 });
 
