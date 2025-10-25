@@ -8,17 +8,25 @@ import {
   TextInput,
   Platform,
   useWindowDimensions,
-  FlatList,
   Animated,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import Slider from "@react-native-community/slider";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const calculatePassPercentage = (students) => {
+  const total = students.length;
+  const passed = students.filter((s) => s.total >= 50).length; // adjust threshold as needed
+  return total > 0 ? (passed / total) * 100 : 0;
+};
+
 
 export default function Marks() {
   const { width: screenWidth } = useWindowDimensions();
   const [students, setStudents] = useState<any[]>([]);
+  const [backupStudents, setBackupStudents] = useState<any[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState("Data Structures");
   const [subjectDropdown, setSubjectDropdown] = useState(false);
@@ -28,21 +36,87 @@ export default function Marks() {
   const [finalFormula, setFinalFormula] = useState(
     "Internal+Semester+CLA1+CLA2+CLA3+A1+A2+A3"
   );
+  const [backupInternalFormula, setBackupInternalFormula] = useState("");
+  const [backupFinalFormula, setBackupFinalFormula] = useState("");
 
-  const [editingFormulaField, setEditingFormulaField] = useState<"internal" | "final" | null>(null);
+  const [editingFormulaField, setEditingFormulaField] = useState<
+    "internal" | "final" | null
+  >(null);
   const [editingFormulaValue, setEditingFormulaValue] = useState("");
   const [textWidth, setTextWidth] = useState(120);
 
   const [downloadDropdown, setDownloadDropdown] = useState(false);
   const [selectedExams, setSelectedExams] = useState<string[]>([]);
 
+  // Call this when marks are updated or saved
+const saveSubjectSummary = async (subjectName, students) => {
+  try {
+    // Calculate pass percentage
+    const totalStudents = students.length;
+    const passedStudents = students.filter((s) => {
+      const internalTotal = s.InternalManual ?? evaluateFormula(internalFormula, s);
+      const finalTotal = s.FinalManual ?? evaluateFormula(finalFormula, { ...s, Internal: internalTotal });
+      return finalTotal >= (passMarks["Final"] ?? 40); // adjust threshold if needed
+    }).length;
+    const passPercentage = totalStudents ? (passedStudents / totalStudents) * 100 : 0;
+
+    // Calculate average marks (Final marks)
+    const totalMarks = students.reduce((sum, s) => {
+      const internalTotal = s.InternalManual ?? evaluateFormula(internalFormula, s);
+      const finalTotal = s.FinalManual ?? evaluateFormula(finalFormula, { ...s, Internal: internalTotal });
+      return sum + finalTotal;
+    }, 0);
+    const averageMarks = totalStudents ? totalMarks / totalStudents : 0;
+
+    // Fetch existing summary from AsyncStorage
+    const stored = await AsyncStorage.getItem("facultySubjects");
+    const subjects = stored ? JSON.parse(stored) : {};
+
+    // Save updated summary
+    subjects[subjectName] = {
+      passPercentage: Math.round(passPercentage),
+      averageMarks: Math.round(averageMarks),
+    };
+
+    await AsyncStorage.setItem("facultySubjects", JSON.stringify(subjects));
+  } catch (error) {
+    console.error("Error saving subject summary:", error);
+  }
+};
+
+
+
   const subjectsList = ["Data Structures", "Database Systems", "AI"];
   const examOptions = ["CLA1", "CLA2", "CLA3", "A1", "A2", "A3"];
-
+   const allExamsForPass = [
+  "CLA1",
+  "CLA2",
+  "CLA3",
+  "A1",
+  "A2",
+  "A3",
+  "Internal",
+  "Semester",
+  "Final",
+]; 
   const fixedColumns = 3;
   const totalColumns = fixedColumns + examOptions.length + 4; // Internal, Semester, Final, Grade
-  const flexibleWidth = (screenWidth - fixedColumns * 100) / (totalColumns - fixedColumns);
+  const flexibleWidth =
+    (screenWidth - fixedColumns * 100) / (totalColumns - fixedColumns);
   const fixedCellWidth = 100;
+  
+  const [passMarks, setPassMarks] = useState<Record<string, number>>(() => {
+  const init: Record<string, number> = {};
+  [...examOptions, "Internal", "Semester", "Final"].forEach((exam) => {
+    if (["CLA1", "CLA2", "CLA3"].includes(exam)) init[exam] = 15;
+    else if (exam === "Final") init[exam] = 40;
+    else init[exam] = 0;
+   // No pass mark for A1, A2, A3, Internal, Semester
+  });
+  return init;
+});
+
+
 
   useEffect(() => {
     const initialData = Array.from({ length: 10 }).map((_, i) => ({
@@ -61,38 +135,92 @@ export default function Marks() {
     setStudents(initialData);
   }, []);
 
-  const toggleEdit = () => setIsEditing(!isEditing);
+  const [dummy, setDummy] = useState(0);
+useEffect(() => { setDummy(d => d + 1); }, [students]);
 
-  const updateMark = (id: number, field: string, value: string) => {
-    setStudents((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, [field]: value.replace(/[^0-9]/g, "") } : s))
-    );
+
+  // ✅ Fixed Toggle Edit logic
+  const toggleEdit = () => {
+    if (!isEditing) {
+      // entering edit mode → make backup
+      setBackupStudents(JSON.parse(JSON.stringify(students)));
+      setBackupInternalFormula(internalFormula);
+      setBackupFinalFormula(finalFormula);
+      setIsEditing(true);
+    } else {
+      // cancel edit → restore backup
+      setStudents(backupStudents);
+      setInternalFormula(backupInternalFormula);
+      setFinalFormula(backupFinalFormula);
+      setIsEditing(false);
+    }
   };
 
-  const handleSave = () => alert("Marks saved successfully!");
+  // ✅ Save logic
+// Save logic
+const handleSave = async () => {
+  setBackupStudents([]);
+  setBackupInternalFormula("");
+  setBackupFinalFormula("");
+  setIsEditing(false);
+
+  // ✅ Save pass percentage and average marks for the selected subject
+  await saveSubjectSummary(selectedSubject, students);
+
+  alert("Marks saved successfully!");
+};
+
+
+
+  // Update updateMark function
+const updateMark = (id: number, field: string, value: string) => {
+  const numValue = Number(value.replace(/[^0-9]/g, ""));
+  setStudents((prev) =>
+    prev.map((s) =>
+      s.id === id
+        ? field === "Internal" || field === "Final"
+          ? { ...s, [field + "Manual"]: numValue } // manual override
+          : { ...s, [field]: numValue } // exam/semester marks
+        : s
+    )
+  );
+};
+
+
+
 
   const evaluateFormula = (formula: string, s: any) => {
     try {
-      const formulaStr = formula.replace(/\b([A-Za-z0-9]+)\b/g, (match) => s[match] ?? 0);
-      // eslint-disable-next-line no-eval
-      return eval(formulaStr);
+      const expr = formula.replace(
+        /\b([A-Za-z_][A-Za-z0-9_]*)\b/g,
+        (match) => String(Number(s[match]) || 0)
+      );
+      // eslint-disable-next-line no-new-func
+      const res = Function(`"use strict"; return (${expr})`)();
+      return Number.isFinite(res) ? Math.round(res) : 0;
     } catch {
       return 0;
     }
   };
 
   const getGrade = (total: number) => {
-    if (total >= 90) return "A+";
-    if (total >= 80) return "A";
-    if (total >= 70) return "B+";
-    if (total >= 60) return "B";
-    if (total >= 50) return "C";
+    if (total >= 96) return "O";
+    if (total >= 91) return "A+";
+    if (total >= 86) return "A";
+    if (total >= 81) return "B+";
+    if (total >= 76) return "B";
+    if (total >= 71) return "C+";
+    if (total >= 61) return "C";
+    if (total >= 51) return "D+";
+    if (total >= 41) return "D";
     return "F";
   };
 
   const toggleExamSelection = (exam: string) => {
     setSelectedExams((prev) =>
-      prev.includes(exam) ? prev.filter((e) => e !== exam) : [...prev, exam]
+      prev.includes(exam)
+        ? prev.filter((e) => e !== exam)
+        : [...prev, exam]
     );
   };
 
@@ -105,43 +233,48 @@ export default function Marks() {
     const wb = XLSX.utils.book_new();
 
     selectedExams.forEach((exam) => {
-      const dataToExport = students.map((s) => {
-        let value: number | string;
+      const dataToExport = students
+        .map((s) => {
+          let value;
+          if (examOptions.includes(exam)) value = s[exam];
+          else if (exam === "Internal")
+            value = evaluateFormula(internalFormula, s);
+          else if (exam === "Final")
+            value = evaluateFormula(finalFormula, {
+              ...s,
+              Internal: evaluateFormula(internalFormula, s),
+            });
+          else if (exam === "Semester") value = s.Semester;
+          else return null;
 
-        if (examOptions.includes(exam)) value = s[exam];
-        else if (exam === "Internal") value = evaluateFormula(internalFormula, s);
-        else if (exam === "Final")
-          value = evaluateFormula(finalFormula, { ...s, Internal: evaluateFormula(internalFormula, s) });
-        else if (exam === "Semester") value = s.Semester;
-        else return null;
-
-        return {
-          ID: s.id,
-          Name: s.name,
-          RollNo: s.rollNo,
-          [exam]: value,
-        };
-      }).filter(Boolean);
+          return { ID: s.id, Name: s.name, RollNo: s.rollNo, [exam]: value };
+        })
+        .filter(Boolean);
 
       const ws = XLSX.utils.json_to_sheet(dataToExport);
       XLSX.utils.book_append_sheet(wb, ws, exam);
     });
 
     const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    const blob = new Blob([wbout], { type: "application/octet-stream" });
-    saveAs(blob, `Selected_Exams_Marks.xlsx`);
+    saveAs(
+      new Blob([wbout], { type: "application/octet-stream" }),
+      "Selected_Exams_Marks.xlsx"
+    );
     setDownloadDropdown(false);
     setSelectedExams([]);
   };
 
   return (
     <ScrollView style={styles.container}>
-      {/* Overlay */}
       {subjectDropdown && (
-        <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setSubjectDropdown(false)} />
+        <TouchableOpacity
+          style={styles.overlay}
+          activeOpacity={1}
+          onPress={() => setSubjectDropdown(false)}
+        />
       )}
 
-      {/* Top Bar */}
+      {/* --- Top Bar --- */}
       <View style={{ zIndex: 1000 }}>
         <View style={styles.topBar}>
           {/* Subject Dropdown */}
@@ -172,7 +305,7 @@ export default function Marks() {
             )}
           </View>
 
-          {/* Icons */}
+          {/* Icon buttons */}
           <View style={styles.iconRow}>
             {[
               {
@@ -194,36 +327,48 @@ export default function Marks() {
                 bg: "#12be76ff",
               },
             ].map((item, idx) => (
-              <View key={idx} style={{ position: "relative", marginLeft: idx === 0 ? 0 : 10 }}>
+              <View
+                key={idx}
+                style={{ position: "relative", marginLeft: idx === 0 ? 0 : 10 }}
+              >
                 <TouchableOpacity
                   style={[styles.iconBtn, { backgroundColor: item.bg }]}
                   onPress={item.onPress}
-                  {...(Platform.OS === "web"
-                    ? { onMouseEnter: () => setTooltip(item.tooltipText), onMouseLeave: () => setTooltip(null) }
-                    : { onPressIn: () => setTooltip(item.tooltipText), onPressOut: () => setTooltip(null) })}
                 >
                   <Ionicons name={item.icon as any} size={22} color="white" />
                 </TouchableOpacity>
 
-                {tooltip === item.tooltipText && (
-                  <View style={styles.tooltip}>
-                    <Text style={{ color: "black", fontSize: 12 }}>{item.tooltipText}</Text>
-                  </View>
-                )}
-
                 {item.icon === "download-outline" && downloadDropdown && (
                   <View style={styles.downloadDropdown}>
-                    {["CLA1","CLA2","CLA3","A1","A2","A3","Internal","Semester","Final"].map((exam) => (
+                    {[
+                      "CLA1",
+                      "CLA2",
+                      "CLA3",
+                      "A1",
+                      "A2",
+                      "A3",
+                      "Internal",
+                      "Semester",
+                      "Final",
+                    ].map((exam) => (
                       <TouchableOpacity
                         key={exam}
-                        style={[styles.downloadOption, selectedExams.includes(exam) && { backgroundColor: "#d1d5db" }]}
+                        style={[
+                          styles.downloadOption,
+                          selectedExams.includes(exam) && {
+                            backgroundColor: "#d1d5db",
+                          },
+                        ]}
                         onPress={() => toggleExamSelection(exam)}
                       >
                         <Text>{exam}</Text>
                       </TouchableOpacity>
                     ))}
                     <TouchableOpacity
-                      style={[styles.downloadOption, { backgroundColor: "#7d6ba8ff", marginTop: 5 }]}
+                      style={[
+                        styles.downloadOption,
+                        { backgroundColor: "#7d6ba8ff", marginTop: 5 },
+                      ]}
                       onPress={handleDownload}
                     >
                       <Text style={{ color: "white" }}>Download</Text>
@@ -317,101 +462,230 @@ export default function Marks() {
           </View>
 
           {/* Body */}
-          {students.map((s) => {
-            const internalTotal = evaluateFormula(internalFormula, s);
-            const finalTotal = evaluateFormula(finalFormula, { ...s, Internal: internalTotal });
-            const grade = getGrade(finalTotal);
+          {/* Body */}
+{students.map((s) => {
+  // --- Calculate Internal ---
+  const internalTotal =
+    s.editingInternal !== undefined
+      ? Number(s.editingInternal) || 0
+      : s.InternalManual !== undefined
+      ? Number(s.InternalManual) || 0
+      : evaluateFormula(internalFormula, s);
 
-            const hasValue = examOptions.some((exam) => s[exam] > 0) || s.Internal > 0 || s.Semester > 0;
+  // --- Calculate Final ---
+  const finalTotal =
+    s.editingFinal !== undefined
+      ? Number(s.editingFinal) || 0
+      : s.FinalManual !== undefined
+      ? Number(s.FinalManual) || 0
+      : evaluateFormula(finalFormula, { ...s, Internal: internalTotal });
 
-            return (
-              <View
-                key={s.id}
-                style={[styles.row, hasValue && { backgroundColor: "#e0f2fe" }]}
-              >
-                <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>{s.id}</Text>
-                <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.name}</Text>
-                <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.rollNo}</Text>
+  const grade = getGrade(finalTotal);
 
-                {examOptions.map((exam) =>
-                  isEditing ? (
-                    <TextInput
-                      key={exam}
-                      style={[styles.inputCell, { width: flexibleWidth }]}
-                      value={String(s[exam])}
-                      keyboardType="numeric"
-                      onChangeText={(text) => updateMark(s.id, exam, text)}
-                    />
-                  ) : (
-                    <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}>{s[exam]}</Text>
-                  )
-                )}
+  const hasValue =
+    examOptions.some((exam) => s[exam] > 0) ||
+    s.InternalManual !== undefined ||
+    s.Semester > 0;
 
-                {isEditing ? (
-                  <>
-                    <TextInput
-                      style={[styles.inputCell, { width: flexibleWidth }]}
-                      value={String(s.Internal)}
-                      keyboardType="numeric"
-                      onChangeText={(text) => updateMark(s.id, "Internal", text)}
-                    />
-                    <TextInput
-                      style={[styles.inputCell, { width: flexibleWidth }]}
-                      value={String(s.Semester)}
-                      keyboardType="numeric"
-                      onChangeText={(text) => updateMark(s.id, "Semester", text)}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Text style={[styles.cell, { width: flexibleWidth }]}>{internalTotal}</Text>
-                    <Text style={[styles.cell, { width: flexibleWidth }]}>{s.Semester}</Text>
-                  </>
-                )}
+  return (
+    <View
+      key={s.id}
+      style={[styles.row, hasValue && { backgroundColor: "#e0f2fe" }]}
+    >
+      <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>
+        {s.id}
+      </Text>
+      <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.name}</Text>
+      <Text style={[styles.cell, { width: fixedCellWidth }]}>{s.rollNo}</Text>
 
-                <Text style={[styles.cell, { width: flexibleWidth }]}>{finalTotal}</Text>
-                <Text style={[styles.cell, { width: flexibleWidth }]}>{grade}</Text>
-              </View>
-            );
-          })}
+      {/* --- Exam Marks --- */}
+      {examOptions.map((exam) => {
+        const mark = s[exam];
+        const minPass = passMarks[exam] ?? 50;
+        const cellStyle = [
+          styles.cell,
+          { width: flexibleWidth },
+           { width: flexibleWidth }, // keep width only
+];
+          
 
-          {/* Average Pass Mark Row */}
-          <View style={[styles.row, { backgroundColor: "#fde68a" }]}>
-            <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>-</Text>
-            <Text style={[styles.cell, { width: fixedCellWidth }]}>Average</Text>
-            <Text style={[styles.cell, { width: fixedCellWidth }]}></Text>
+        return isEditing ? (
+          <TextInput
+            key={exam}
+            style={[styles.inputCell, { width: flexibleWidth }]}
+            value={String(mark)}
+            keyboardType="numeric"
+            onChangeText={(text) => updateMark(s.id, exam, text)}
+          />
+        ) : (
+          <Text key={exam} style={cellStyle}>
+            {mark}
+          </Text>
+        );
+      })}
 
-            {examOptions.map((exam) => {
-              const avg = Math.round(
-                students.reduce((sum, s) => sum + (s[exam] ?? 0), 0) / students.length
-              );
-              return <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}>{avg}</Text>;
-            })}
+      {/* --- Internal --- */}
+      {isEditing ? (
+        <TextInput
+          style={[styles.inputCell, { width: flexibleWidth }]}
+          value={s.editingInternal ?? String(internalTotal)}
+          keyboardType="numeric"
+          onChangeText={(text) =>
+            setStudents((prev) =>
+              prev.map((student) =>
+                student.id === s.id
+                  ? { ...student, editingInternal: text }
+                  : student
+              )
+            )
+          }
+          onBlur={() =>
+            setStudents((prev) =>
+              prev.map((student) =>
+                student.id === s.id
+                  ? {
+                      ...student,
+                      InternalManual:
+                        Number(student.editingInternal?.replace(/[^0-9]/g, "")) || 0,
+                      editingInternal: undefined,
+                    }
+                  : student
+              )
+            )
+          }
+        />
+      ) : (
+        <Text
+          style={[
+            styles.cell,
+            { width: flexibleWidth },
+            internalTotal < (passMarks["Internal"] ?? 0) && { backgroundColor: "#FCA5A5" },
+          ]}
+        >
+          {internalTotal}
+        </Text>
+      )}
 
-            {/* Internal Avg */}
-            <Text style={[styles.cell, { width: flexibleWidth }]}>
-              {Math.round(
-                students.reduce((sum, s) => sum + evaluateFormula(internalFormula, s), 0) / students.length
-              )}
-            </Text>
+      {/* --- Semester --- */}
+      {isEditing ? (
+        <TextInput
+          style={[styles.inputCell, { width: flexibleWidth }]}
+          value={String(s.Semester)}
+          keyboardType="numeric"
+          onChangeText={(text) => updateMark(s.id, "Semester", text)}
+        />
+      ) : (
+        <Text
+          style={[
+            styles.cell,
+            { width: flexibleWidth },
+            s.Semester < (passMarks["Semester"] ?? 0) && { backgroundColor: "#FCA5A5" },
+          ]}
+        >
+          {s.Semester}
+        </Text>
+      )}
 
-            {/* Semester Avg */}
-            <Text style={[styles.cell, { width: flexibleWidth }]}>
-              {Math.round(students.reduce((sum, s) => sum + (s.Semester ?? 0), 0) / students.length)}
-            </Text>
+      {/* --- Final --- */}
+      {isEditing ? (
+        <TextInput
+          style={[styles.inputCell, { width: flexibleWidth }]}
+          value={s.editingFinal ?? String(finalTotal)}
+          keyboardType="numeric"
+          onChangeText={(text) =>
+            setStudents((prev) =>
+              prev.map((student) =>
+                student.id === s.id ? { ...student, editingFinal: text } : student
+              )
+            )
+          }
+          onBlur={() =>
+            setStudents((prev) =>
+              prev.map((student) =>
+                student.id === s.id
+                  ? {
+                      ...student,
+                      FinalManual:
+                        Number(student.editingFinal?.replace(/[^0-9]/g, "")) || 0,
+                      editingFinal: undefined,
+                    }
+                  : student
+              )
+            )
+          }
+        />
+      ) : (
+        <Text
+          style={[
+            styles.cell,
+            { width: flexibleWidth },
+            finalTotal < (passMarks["Final"] ?? 0) && { backgroundColor: "#FCA5A5" },
+          ]}
+        >
+          {finalTotal}
+        </Text>
+      )}
 
-            {/* Final Avg */}
-            <Text style={[styles.cell, { width: flexibleWidth }]}>
-              {Math.round(
-                students.reduce(
-                  (sum, s) => sum + evaluateFormula(finalFormula, { ...s, Internal: evaluateFormula(internalFormula, s) }),
-                  0
-                ) / students.length
-              )}
-            </Text>
+      {/* --- Grade --- */}
+      <Text style={[styles.cell, { width: flexibleWidth }]}>{grade}</Text>
+    </View>
+  );
+})}
 
-            <Text style={[styles.cell, { width: flexibleWidth }]}></Text>
-          </View>
+{/* --- Pass Mark Avg Row --- */}
+<View style={[styles.row, { backgroundColor: "#fde68a" }]}>
+  <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>-</Text>
+  <Text style={[styles.cell, { width: fixedCellWidth }]}>Pass Avg</Text>
+  <Text style={[styles.cell, { width: fixedCellWidth }]}></Text>
+
+  {allExamsForPass.map((exam) => {
+    if (!["CLA1","CLA2","CLA3","Final"].includes(exam)) {
+      return <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}></Text>;
+    }
+
+    const minPass = passMarks[exam] ?? 0;
+    const validMarks = students
+      .map((s) => {
+        if (examOptions.includes(exam)) return s[exam] ?? 0;
+        if (exam === "Final") return s.FinalManual ?? evaluateFormula(finalFormula, { ...s, Internal: s.InternalManual ?? evaluateFormula(internalFormula, s) });
+        return 0;
+      })
+      .filter((m) => m >= minPass);
+
+    const avg = validMarks.length ? Math.round(validMarks.reduce((a, b) => a + b, 0) / validMarks.length) : "-";
+
+    return <Text key={exam} style={[styles.cell, { width: flexibleWidth, fontWeight: "600" }]}>{avg}</Text>;
+  })}
+</View>
+
+{/* --- Pass % Row --- */}
+<View style={[styles.row, { backgroundColor: "#a5f3fc" }]}>
+  <Text style={[styles.cell, { width: fixedCellWidth, borderLeftWidth: 1 }]}>-</Text>
+  <Text style={[styles.cell, { width: fixedCellWidth }]}>Pass %</Text>
+  <Text style={[styles.cell, { width: fixedCellWidth }]}></Text>
+
+  {allExamsForPass.map((exam) => {
+    if (!["CLA1","CLA2","CLA3","Final"].includes(exam)) {
+      return <Text key={exam} style={[styles.cell, { width: flexibleWidth }]}></Text>;
+    }
+
+    const minPass = passMarks[exam] ?? 0;
+    const passCount = students.filter((s) => {
+      let mark = 0;
+      if (examOptions.includes(exam)) mark = s[exam] ?? 0;
+      else if (exam === "Final") mark = s.FinalManual ?? evaluateFormula(finalFormula, { ...s, Internal: s.InternalManual ?? evaluateFormula(internalFormula, s) });
+      return mark >= minPass;
+    }).length;
+
+    const percent = students.length ? Math.round((passCount / students.length) * 100) : 0;
+
+    return <Text key={exam} style={[styles.cell, { width: flexibleWidth, fontWeight: "600" }]}>{students.length ? `${percent}%` : "-"}</Text>;
+  })}
+</View>
+
+
+
+
         </View>
       </ScrollView>
 
@@ -508,7 +782,7 @@ const FocusArea = ({ students, examOptions }: any) => {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
   overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 100 },
-  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 10, backgroundColor: "#fafafaff",marginBottom:18, marginTop: 18},
+  topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 10, backgroundColor: "#fafafaff", marginBottom:18, marginTop: 30, marginHorizontal: 20 },
   subjectBtn: { flexDirection: "row", alignItems: "center", backgroundColor: "#6366F1", padding: 8, borderRadius: 6 },
   title: { color: "#fff", marginRight: 5 },
   subjectDropdown: { position: "absolute", top: 40, left: 0, backgroundColor: "#fff", borderWidth: 1, borderColor: "#ccc", borderRadius: 6, zIndex: 1000 },
@@ -520,12 +794,12 @@ const styles = StyleSheet.create({
   downloadDropdown: { position: "absolute", top: 50, right: 0, backgroundColor: "#fff", padding: 8, borderRadius: 6, borderWidth: 1, borderColor: "#ccc", zIndex: 1000 },
   downloadOption: { padding: 8 },
   row: { flexDirection: "row", borderBottomWidth: 1, borderColor: "#ccc", minHeight: 40, alignItems: "center" },
-  cell: { borderRightWidth: 1, borderColor: "#ccc", padding: 6, textAlign: "center" },
-  inputCell: { borderWidth: 1, borderColor: "#b0b0aaff", padding: 6, textAlign: "center" ,backgroundColor:"#f0eadfff"},
+  cell: {position: "relative",overflow: "visible",backgroundColor: "#f3f4f6",borderRightWidth: 1,borderColor: "#ccc",padding: 6,textAlign: "center",},
+  inputCell: { borderWidth: 1, borderColor: "#b0b0aaff", padding: 6, textAlign: "center", backgroundColor:"#f0eadfff" },
   stickyHeader: { position: "sticky", top: 0, backgroundColor: "#f3f4f6", zIndex: 10 },
   formulaBox: { padding: 4, borderWidth: 1, borderColor: "#ccc", borderRadius: 4, marginTop: 4 },
-  popupInput: { borderWidth: 1, borderColor: "#e6e3d0ff", borderRadius: 4, padding: 4 },
-  focusContainer: { margin: 10, padding: 10, borderWidth: 1, borderColor: "#ccc", borderRadius: 6, marginTop: 30},
+  popupInput: {position: "absolute",top: "100%",left: 0,zIndex: 999999,elevation: 15,backgroundColor: "#ffffff",borderWidth: 1,borderColor: "#ccc",borderRadius: 8,paddingVertical: 18,paddingHorizontal: 6,minWidth: 150,maxWidth: 450,color: "#000",opacity: 1,isolation: "isolate",overflow: "visible",boxShadow: "0px 4px 12px rgba(0,0,0,0.25)",marginTop: 16},
+  focusContainer: { margin: 10, padding: 10, opacity: 1, borderWidth: 1, borderColor: "#ccc", borderRadius: 6, marginTop: 30 },
   focusHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  focusTitle: { fontWeight: "600", fontSize: 16, color: "#D9534F" },
+  focusTitle: { fontWeight: "600", fontSize: 16, color: "#D9534F" },   
 });
