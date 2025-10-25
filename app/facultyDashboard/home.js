@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ScrollView, Text, Image, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Lottie from "lottie-react";
+import LottieView from "lottie-react-native";
 import teacherAnimation from "../../assets/teacher.json";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function Home() {
   const faculty = {
@@ -12,9 +13,39 @@ export default function Home() {
     email: "ramesh.kumar@biher.edu.in",
     phone: "+91 98765 43210",
     rating: 4.7,
-    studentPassPercentage: 92,
-    averagePassMark: 78,
   };
+
+  const [overallPassPercentage, setOverallPassPercentage] = useState(0);
+  const [overallAvgMarks, setOverallAvgMarks] = useState(0);
+
+  useEffect(() => {
+    const fetchSummary = async () => {
+      try {
+        const storedData = await AsyncStorage.getItem("facultySubjects");
+        if (storedData) {
+          const summary = JSON.parse(storedData); 
+          const subjects = Object.values(summary);
+
+          // Calculate Overall Pass %
+          const percentages = subjects.map(s => s.passPercentage ?? 0);
+          if (percentages.length > 0) {
+            const avgPass = percentages.reduce((a, b) => a + b, 0) / percentages.length;
+            setOverallPassPercentage(Math.round(avgPass));
+          }
+
+          // Calculate Overall Average Marks
+          const avgMarksArr = subjects.map(s => s.averageMarks ?? 0);
+          if (avgMarksArr.length > 0) {
+            const avgMarks = avgMarksArr.reduce((a, b) => a + b, 0) / avgMarksArr.length;
+            setOverallAvgMarks(Math.round(avgMarks));
+          }
+        }
+      } catch (error) {
+        console.log("Error loading marks summary:", error);
+      }
+    };
+    fetchSummary();
+  }, []);
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContainer}>
@@ -23,6 +54,7 @@ export default function Home() {
       <Text style={styles.name}>{faculty.name}</Text>
       <Text style={styles.role}>{faculty.role}</Text>
       <Text style={styles.dept}>{faculty.department}</Text>
+
       <Text style={styles.contactText}>
         <Ionicons name="mail-outline" size={20} /> {faculty.email}
       </Text>
@@ -36,21 +68,30 @@ export default function Home() {
       </View>
 
       <Text style={styles.passText}>
-        Student Pass Percentage: {faculty.studentPassPercentage}%
+        Overall Pass Percentage: {overallPassPercentage}%
       </Text>
       <Text style={styles.passText}>
-        Average Pass Mark: {faculty.averagePassMark}%
+        Overall Average Marks: {overallAvgMarks}%
       </Text>
 
-      <View style={{ width: 320, height: 320 }}>
-        <Lottie animationData={teacherAnimation} loop={true} />
-      </View>
+      <LottieView
+        source={teacherAnimation}
+        autoPlay
+        loop
+        style={{ width: 320, height: 320 }}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContainer: { flexGrow: 1, alignItems: "center", paddingVertical: 40, paddingHorizontal: 20, backgroundColor: "#E8F4FF" },
+  scrollContainer: { 
+    flexGrow: 1, 
+    alignItems: "center", 
+    paddingVertical: 40, 
+    paddingHorizontal: 20, 
+    backgroundColor: "#E8F4FF" 
+  },
   profileImage: { width: 180, height: 180, borderRadius: 90, marginBottom: 20 },
   name: { fontSize: 34, fontWeight: "bold", color: "#0056D6", textAlign: "center", marginBottom: 6 },
   role: { fontSize: 24, fontWeight: "600", color: "#333", marginBottom: 4, textAlign: "center" },

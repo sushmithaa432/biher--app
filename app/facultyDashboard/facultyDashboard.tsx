@@ -25,6 +25,7 @@ export default function FacultyDashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(-250)).current;
 
+  // Open sidebar
   const openSidebar = () => {
     setIsSidebarOpen(true);
     Animated.timing(slideAnim, {
@@ -34,6 +35,7 @@ export default function FacultyDashboard() {
     }).start();
   };
 
+  // Close sidebar
   const closeSidebar = () => {
     Animated.timing(slideAnim, {
       toValue: -250,
@@ -42,6 +44,7 @@ export default function FacultyDashboard() {
     }).start(() => setIsSidebarOpen(false));
   };
 
+  // Logout
   const handleLogout = () => {
     Alert.alert(
       "Logout",
@@ -57,7 +60,7 @@ export default function FacultyDashboard() {
               router.replace("/");
             } catch (e) {
               console.log("Logout error:", e);
-              alert("Logout failed. Try again.");
+              Alert.alert("Logout failed. Try again.");
             }
           },
         },
@@ -66,6 +69,7 @@ export default function FacultyDashboard() {
     );
   };
 
+  // Render content based on sidebar selection
   const renderContent = () => {
     switch (sidebarOption) {
       case "Home":
@@ -89,15 +93,10 @@ export default function FacultyDashboard() {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        {/* Menu icon - only this opens sidebar */}
         <TouchableOpacity onPress={openSidebar} style={styles.menuBtn}>
           <Text style={styles.menuIcon}>☰</Text>
         </TouchableOpacity>
-
-        {/* College name */}
-        <Text style={styles.headerTitle}>
-          ABC College of Engineering
-        </Text>
+        <Text style={styles.headerTitle}>ABC College of Engineering</Text>
       </View>
 
       {/* Main Content */}
@@ -105,10 +104,7 @@ export default function FacultyDashboard() {
 
       {/* Sidebar */}
       <Animated.View
-        style={[
-          styles.sidebar,
-          { transform: [{ translateX: slideAnim }], zIndex: 20 },
-        ]}
+        style={[styles.sidebar, { transform: [{ translateX: slideAnim }] }]}
       >
         <Sidebar
           sidebarOption={sidebarOption}
@@ -116,16 +112,20 @@ export default function FacultyDashboard() {
           closeSidebar={closeSidebar}
         />
         <TouchableOpacity
-          style={[styles.menuItem, { backgroundColor: "#ef4444", marginTop: 20 }]}
+          style={[styles.menuItem, styles.logoutBtn]}
           onPress={handleLogout}
         >
           <Text style={styles.menuText}>Logout</Text>
         </TouchableOpacity>
       </Animated.View>
 
-      {/* Overlay when sidebar is open */}
+      {/* Overlay */}
       {isSidebarOpen && (
-        <TouchableOpacity style={styles.overlay} onPress={closeSidebar} />
+        <TouchableOpacity
+          style={styles.overlay}
+          onPress={closeSidebar}
+          activeOpacity={1}
+        />
       )}
     </View>
   );
@@ -133,11 +133,12 @@ export default function FacultyDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f0f2f5" },
+
+  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "flex-start",
-    padding: 10,
+    padding: 12,
     backgroundColor: "#007bff",
     zIndex: 15,
   },
@@ -145,10 +146,12 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontWeight: "bold",
     fontSize: 18,
-    marginLeft: 10,
+    marginLeft: 12,
   },
   menuBtn: { padding: 5 },
-  menuIcon: { fontSize: 22, color: "#fff" },
+  menuIcon: { fontSize: 24, color: "#fff" },
+
+  // Sidebar
   sidebar: {
     position: "absolute",
     top: 0,
@@ -166,7 +169,10 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginVertical: 4,
   },
+  logoutBtn: { backgroundColor: "#ef4444", marginTop: 20 },
   menuText: { color: "#fff", fontWeight: "600" },
+
+  // Overlay
   overlay: {
     position: "absolute",
     top: 0,
@@ -174,9 +180,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: "rgba(0,0,0,0.3)",
-    zIndex: 10,
+    zIndex: 15,
   },
-  mainContent: { flex: 1, padding: 10, marginTop: 50 },
+
+  // Content
+  mainContent: { flex: 1, padding: 12, marginTop: 50 },
   contentText: {
     fontSize: 18,
     fontWeight: "bold",
