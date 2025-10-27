@@ -220,6 +220,7 @@ async function seedDatabase() {
     const announcements = [
       {
         facultyId: createdFaculty[0]._id,
+        subject: "Data Structures",
         title: "Semester Exam Schedule Released",
         message:
           "The exam schedule for the current semester has been released. Please check your emails or the university portal for details.",
@@ -229,6 +230,7 @@ async function seedDatabase() {
       },
       {
         facultyId: createdFaculty[1]._id,
+        subject: "Web Development",
         title: "New Course Material Uploaded",
         message:
           "Study materials for 'Web Development' have been uploaded in the Study Materials section. Make sure to download them before the next class.",
@@ -238,6 +240,7 @@ async function seedDatabase() {
       },
       {
         facultyId: createdFaculty[2]._id,
+        subject: "Embedded Systems",
         title: "Holiday Notification",
         message: "The university will remain closed on 26th January 2025 due to Republic Day holiday.",
         semester: 4,
@@ -246,6 +249,7 @@ async function seedDatabase() {
       },
       {
         facultyId: createdFaculty[0]._id,
+        subject: "Data Structures",
         title: "Assignment Submission Deadline Extended",
         message: "The deadline for Data Structures assignment has been extended to 15th November 2025.",
         semester: 4,
@@ -254,6 +258,7 @@ async function seedDatabase() {
       },
       {
         facultyId: createdFaculty[1]._id,
+        subject: "Web Development",
         title: "Mid-Term Exam Results Published",
         message: "Mid-term exam results have been published. Please check your portal for details.",
         semester: 4,
