@@ -1,6 +1,8 @@
-import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, FlatList } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import useApi from "../scripts/UseApi";
 
 const users = [
   { username: "faculty", password: "1234" },
@@ -9,9 +11,35 @@ const users = [
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { login, loading, error } = useApi();
+  
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [filteredUsers, setFilteredUsers] = useState<string[]>([]);
+  const [localError, setLocalError] = useState("");
+
+  // Check if already logged in
+  useEffect(() => {
+    const checkAuthStatus = async () => {
+      try {
+        const token = await AsyncStorage.getItem("authToken");
+        const userType = await AsyncStorage.getItem("userType");
+        
+        if (token && userType) {
+          // User is already logged in, redirect to appropriate dashboard
+          if (userType === "faculty") {
+            router.replace("/facultyDashboard");
+          } else if (userType === "student") {
+            router.replace("/studentdashboard/studentDashboard");
+          }
+        }
+      } catch (err) {
+        console.error("Error checking auth status:", err);
+      }
+    };
+
+    checkAuthStatus();
+  }, [router]);
 
   const handleFocus = () => {
     setFilteredUsers(users.map((u) => u.username));
@@ -19,6 +47,7 @@ export default function LoginScreen() {
 
   const handleUsernameChange = (text: string) => {
     setUsername(text);
+    setLocalError(""); // Clear error on input change
     if (text.length > 0) {
       const suggestions = users
         .map((u) => u.username)
@@ -34,20 +63,53 @@ export default function LoginScreen() {
     setFilteredUsers([]);
   };
 
-  const handleLogin = () => {
-    const user = users.find((u) => u.username === username && u.password === password);
+  const handleLogin = async () => {
+    try {
+      setLocalError("");
 
-    if (!user) {
-      alert("Invalid username or password");
-      return;
-    }
+      // Validation
+      if (!username.trim()) {
+        setLocalError("Please enter username");
+        return;
+      }
 
-    if (user.username === "faculty") {
-      router.push("/facultyDashboard");
-    } else if (user.username === "student") {
-      router.push("/studentdashboard/studentDashboard");
+      if (!password.trim()) {
+        setLocalError("Please enter password");
+        return;
+      }
+
+      // Call API
+      const { data, error: apiError } = await login(username, password);
+
+      if (apiError) {
+        setLocalError(apiError);
+        Alert.alert("Login Failed", apiError);
+        return;
+      }
+
+      if (!data) {
+        setLocalError("Login failed. Please try again.");
+        return;
+      }
+
+      // Login successful
+      const userType = data.user.userType;
+      
+      if (userType === "faculty") {
+        router.replace("/facultyDashboard");
+      } else if (userType === "student") {
+        router.replace("/studentdashboard/studentDashboard");
+      } else {
+        setLocalError("Unknown user type");
+      }
+    } catch (err: any) {
+      const errorMsg = err.message || "An error occurred during login";
+      setLocalError(errorMsg);
+      Alert.alert("Error", errorMsg);
     }
   };
+
+  const displayError = localError || error;
 
   return (
     <View style={styles.container}>
@@ -58,6 +120,13 @@ export default function LoginScreen() {
       />
 
       <View style={styles.inputContainer}>
+        {/* Error Message Display */}
+        {displayError && (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>⚠️ {displayError}</Text>
+          </View>
+        )}
+
         {/* Username Input */}
         <TextInput
           style={styles.input}
@@ -66,16 +135,21 @@ export default function LoginScreen() {
           value={username}
           onChangeText={handleUsernameChange}
           onFocus={handleFocus}
+          editable={!loading}
         />
 
-        {/* Suggestions Dropdown (absolute positioned) */}
+        {/* Suggestions Dropdown */}
         {filteredUsers.length > 0 && (
           <View style={styles.dropdownContainer}>
             <FlatList
               data={filteredUsers}
               keyExtractor={(item) => item}
               renderItem={({ item }) => (
-                <TouchableOpacity onPress={() => selectSuggestion(item)} style={styles.dropdownItem}>
+                <TouchableOpacity 
+                  onPress={() => selectSuggestion(item)} 
+                  style={styles.dropdownItem}
+                  disabled={loading}
+                >
                   <Text style={styles.dropdownText}>{item}</Text>
                 </TouchableOpacity>
               )}
@@ -90,13 +164,32 @@ export default function LoginScreen() {
           placeholderTextColor="#888"
           secureTextEntry
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(text) => {
+            setPassword(text);
+            setLocalError("");
+          }}
+          editable={!loading}
         />
 
         {/* Login Button */}
-        <TouchableOpacity style={styles.button} onPress={handleLogin}>
-          <Text style={styles.buttonText}>Login</Text>
+        <TouchableOpacity 
+          style={[styles.button, loading && styles.buttonDisabled]} 
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Text style={styles.buttonText}>Login</Text>
+          )}
         </TouchableOpacity>
+
+        {/* Demo Credentials Info */}
+        <View style={styles.credentialsContainer}>
+          <Text style={styles.credentialsTitle}>Demo Credentials:</Text>
+          <Text style={styles.credentialsText}>👤 Student: student / 4321</Text>
+          <Text style={styles.credentialsText}>👨‍🏫 Faculty: faculty / 1234</Text>
+        </View>
       </View>
     </View>
   );
@@ -119,6 +212,20 @@ const styles = StyleSheet.create({
     width: "60%",
     alignItems: "center",
   },
+  errorContainer: {
+    width: "100%",
+    backgroundColor: "#fee",
+    borderColor: "#f88",
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+  },
+  errorText: {
+    color: "#d00",
+    fontSize: 14,
+    fontWeight: "500",
+  },
   input: {
     width: "100%",
     borderWidth: 1,
@@ -132,14 +239,14 @@ const styles = StyleSheet.create({
   },
   dropdownContainer: {
     position: "absolute",
-    top: 70, // just below the username input
+    top: 70,
     width: "100%",
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 8,
     maxHeight: 120,
-    zIndex: 10, // make sure it overlays other elements
+    zIndex: 10,
   },
   dropdownItem: {
     padding: 12,
@@ -157,10 +264,34 @@ const styles = StyleSheet.create({
     marginTop: 20,
     borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
+    minHeight: 50,
+  },
+  buttonDisabled: {
+    backgroundColor: "#ccc",
+    opacity: 0.6,
   },
   buttonText: {
     color: "#fff",
     fontWeight: "bold",
     fontSize: 18,
+  },
+  credentialsContainer: {
+    marginTop: 24,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#eee",
+    width: "100%",
+  },
+  credentialsTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#666",
+    marginBottom: 8,
+  },
+  credentialsText: {
+    fontSize: 13,
+    color: "#888",
+    marginBottom: 4,
   },
 });
