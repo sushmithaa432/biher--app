@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, Dimensions, Animated } from "react-native";
 import { LineChart } from "react-native-chart-kit";
+import { io } from "socket.io-client";
+import useApi from "../../scripts/UseApi";
 
 interface OverallProps {
   semesters: { sem: string; cgpa: number }[];
@@ -10,6 +12,8 @@ const Overall: React.FC<OverallProps> = ({ semesters }) => {
   const [animatedData, setAnimatedData] = useState<number[]>(
     semesters.map(() => 0)
   );
+  const [socket, setSocket] = useState<any>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const animatedValues = useRef(
     semesters.map(() => new Animated.Value(0))
@@ -17,6 +21,29 @@ const Overall: React.FC<OverallProps> = ({ semesters }) => {
 
   // Pop-in animation for the whole chart
   const popAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    // Initialize socket connection
+    const newSocket = io("http://172.29.95.215:5000");
+    setSocket(newSocket);
+
+    // Listen for real-time marks updates
+    newSocket.on('marksUpdated', (data) => {
+      console.log('📊 Marks updated:', data);
+      // Trigger re-render to fetch updated marks
+      setRefreshKey(prev => prev + 1);
+    });
+
+    newSocket.on('marksBulkUpdated', (data) => {
+      console.log('📊 Bulk marks updated:', data);
+      // Trigger re-render to fetch updated marks
+      setRefreshKey(prev => prev + 1);
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     // Pop-in animation
@@ -51,7 +78,7 @@ const Overall: React.FC<OverallProps> = ({ semesters }) => {
     return () => {
       animatedValues.forEach((anim, i) => anim.removeListener(listenerIds[i]));
     };
-  }, [semesters]);
+  }, [semesters, refreshKey]);
 
   const chartWidth = Dimensions.get("window").width - 100; // more horizontal space
   const chartHeight = 280; // smaller height for compact look

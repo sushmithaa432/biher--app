@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, FlatList } from "react-native";
+import React, { useEffect, useState } from "react";
+import { FlatList, StyleSheet, Text, View } from "react-native";
+import { io } from "socket.io-client";
+import useApi from "../../scripts/UseApi";
 
 const sampleAnnouncements = [
   {
@@ -29,7 +31,49 @@ const sampleAnnouncements = [
 ];
 
 const Announcements = () => {
-  const [announcements] = useState(sampleAnnouncements);
+  const api = useApi();
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [socket, setSocket] = useState<any>(null);
+
+  useEffect(() => {
+    // Fetch initial announcements
+    const fetchAnnouncements = async () => {
+      const res = await api.getStudentAnnouncements();
+      console.log('📢 Fetched announcements:', res);
+      if (res.data) {
+        setAnnouncements(res.data as any[]);
+      } else if (res.error) {
+        console.error('❌ Error fetching announcements:', res.error);
+      }
+    };
+    fetchAnnouncements();
+
+    // Initialize socket connection
+    const newSocket = io("http://172.29.95.215:5000");
+    setSocket(newSocket);
+
+    // Listen for real-time announcements
+    newSocket.on('announcementCreated', (data) => {
+      console.log('📢 New announcement received:', data);
+      setAnnouncements(prev => [data.announcement, ...prev]);
+    });
+
+    newSocket.on('announcementUpdated', (data) => {
+      console.log('📢 Announcement updated:', data);
+      setAnnouncements(prev =>
+        prev.map(ann => ann._id === data.announcement._id ? data.announcement : ann)
+      );
+    });
+
+    newSocket.on('announcementDeleted', (data) => {
+      console.log('📢 Announcement deleted:', data);
+      setAnnouncements(prev => prev.filter(ann => ann._id !== data.announcementId));
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, []);
 
   const isRecent = (dateStr: string) => {
     const today = new Date();
@@ -44,17 +88,17 @@ const Announcements = () => {
       <Text style={styles.heading}>📢 Announcements</Text>
 
       <FlatList
-        data={announcements}
-        keyExtractor={(item) => item.id}
+        data={announcements.length > 0 ? announcements : sampleAnnouncements}
+        keyExtractor={(item) => item._id || item.id}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
               <Text style={styles.title}>📢 {item.title}</Text>
-              {isRecent(item.date) && <Text style={styles.newBadge}>NEW</Text>}
+              {isRecent(item.createdAt ? new Date(item.createdAt).toISOString().split('T')[0] : item.date) && <Text style={styles.newBadge}>NEW</Text>}
             </View>
-            <Text style={styles.faculty}>From: {item.faculty}</Text>
-            <Text style={styles.content}>{item.content}</Text>
-            <Text style={styles.date}>{item.date}</Text>
+            <Text style={styles.faculty}>From: {item.facultyId?.name || item.faculty}</Text>
+            <Text style={styles.content}>{item.message || item.content}</Text>
+            <Text style={styles.date}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : item.date}</Text>
           </View>
         )}
       />

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Animated } from "react-native";
+import useApi from "../../scripts/UseApi";
 
 // Sample data with marks
 const semesters = [

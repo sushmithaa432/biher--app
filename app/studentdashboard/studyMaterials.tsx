@@ -10,7 +10,12 @@ import {
   Animated,
   useWindowDimensions,
   Easing,
+  ActivityIndicator,
+  Linking,
+  Alert,
 } from "react-native";
+import { io } from "socket.io-client";
+import useApi from "../../scripts/UseApi";
 
 // File type icons
 const pdfIcon = require("../../assets/icons/pdf.png");
@@ -21,12 +26,10 @@ const linkIcon = require("../../assets/icons/link.png");
 
 // Subjects
 const subjects = [
-  { id: "1", name: "Mathematics", image: require("../../assets/maths.jpeg") },
-  { id: "2", name: "Physics", image: require("../../assets/physics.jpeg") },
-  { id: "3", name: "Chemistry", image: require("../../assets/chemistry.jpeg") },
-  { id: "4", name: "English", image: require("../../assets/english.jpg") },
-  { id: "5", name: "Biology", image: require("../../assets/bio.jpeg") },
-  { id: "6", name: "Geography", image: require("../../assets/geography.jpeg") },
+  { id: "1", name: "Digital Image Processing", image: require("../../assets/maths.jpeg") },
+  { id: "2", name: "Machine Learning", image: require("../../assets/physics.jpeg") },
+  { id: "3", name: "Road Safety", image: require("../../assets/chemistry.jpeg") },
+  { id: "4", name: "Block Chain Technology", image: require("../../assets/english.jpg") },
 ];
 
 // Notes
@@ -61,10 +64,42 @@ const getFileIcon = (title: string) => {
 };
 
 const StudyMaterials = () => {
+  const api = useApi();
   const { width: screenWidth } = useWindowDimensions();
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+
+  // Function to open file/link
+  const openFile = async (material: any) => {
+    console.log('📂 Opening file:', material);
+    
+    const url = material.fileUrl || material.link;
+    if (!url) {
+      Alert.alert('Error', 'No file or link available');
+      return;
+    }
+
+    try {
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+        console.log('✅ File opened successfully');
+        // Optionally record view
+        if (material._id) {
+          await api.recordMaterialView(material._id);
+        }
+      } else {
+        Alert.alert('Error', 'Cannot open this file type');
+      }
+    } catch (error) {
+      console.error('❌ Error opening file:', error);
+      Alert.alert('Error', 'Failed to open file');
+    }
+  };
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [headingWidth, setHeadingWidth] = useState(0);
+  const [materials, setMaterials] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [socket, setSocket] = useState<any>(null);
 
   // Subject card scaling
   const [hoveredSubject, setHoveredSubject] = useState<string | null>(null);
@@ -74,6 +109,39 @@ const StudyMaterials = () => {
       return acc;
     }, {} as { [key: string]: Animated.Value })
   ).current;
+
+  // Animation values for note cards - create once for all materials
+  const noteAnimValues = useRef<{ [key: string]: Animated.Value }>({}).current;
+
+  useEffect(() => {
+    // Fetch study materials
+    const fetchMaterials = async () => {
+      setLoading(true);
+      const res = await api.getStudyMaterials();
+      console.log('📚 Fetched study materials:', res);
+      if (res.data) {
+        setMaterials(res.data as any[]);
+      } else if (res.error) {
+        console.error('❌ Error fetching study materials:', res.error);
+      }
+      setLoading(false);
+    };
+    fetchMaterials();
+
+    // Initialize socket connection
+    const newSocket = io("http://172.29.95.215:5000");
+    setSocket(newSocket);
+
+    // Listen for real-time study material uploads
+    newSocket.on('studyMaterialUploaded', (data) => {
+      console.log('📚 New study material uploaded:', data);
+      setMaterials(prev => [data.material, ...prev]);
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     subjects.forEach((s) => {
@@ -101,10 +169,22 @@ const StudyMaterials = () => {
   const subjectCardHeight = screenWidth >= 1440 ? 240 : screenWidth >= 1024 ? 210 : 180;
   const numColumns = 3;
 
-  // Filter notes by selected subject
+  // Filter materials by selected subject
   const filteredNotes = selectedSubject
-    ? notes.filter((note) => note.subject === selectedSubject)
+    ? materials.filter((material) => material.subject === selectedSubject)
     : [];
+
+  // Get recent materials (last 10)
+  const recentMaterials = materials.slice(0, 10);
+
+  if (loading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#1565c0" />
+        <Text style={{ marginTop: 10, color: '#1565c0' }}>Loading study materials...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -132,9 +212,13 @@ const StudyMaterials = () => {
             alignItems: "center",
           }}
         >
-          {notes.map((note) => {
-            const isActive = note.id === activeNoteId;
-            const hoverAnim = useRef(new Animated.Value(0)).current;
+          {recentMaterials.map((note) => {
+            const isActive = note._id === activeNoteId;
+            // Initialize animation value if it doesn't exist
+            if (!noteAnimValues[note._id || note.id]) {
+              noteAnimValues[note._id || note.id] = new Animated.Value(0);
+            }
+            const hoverAnim = noteAnimValues[note._id || note.id];
 
             const handleHoverIn = () => {
               Animated.spring(hoverAnim, {
@@ -164,8 +248,11 @@ const StudyMaterials = () => {
 
             return (
               <Pressable
-                key={note.id}
-                onPress={() => setActiveNoteId(note.id)}
+                key={note._id || note.id}
+                onPress={() => {
+                  setActiveNoteId(note._id);
+                  openFile(note);
+                }}
                 onHoverIn={handleHoverIn}
                 onHoverOut={handleHoverOut}
                 style={{ marginRight: cardMargin }}
@@ -188,11 +275,11 @@ const StudyMaterials = () => {
                   <View style={styles.shadowGradient} />
                   <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
                     <Image
-                      source={getFileIcon(note.title)}
+                      source={getFileIcon(note.title || note.fileName || 'file.pdf')}
                       style={[styles.noteIcon, { tintColor: isActive ? "#1565c0" : undefined }]}
                     />
                     <Text style={[styles.noteTitle, isActive ? styles.noteTitleActive : {}]} numberOfLines={1}>
-                      {note.title.replace(/\.[^/.]+$/, "")}
+                      {(note.title || note.fileName || 'Untitled').replace(/\.[^/.]+$/, "")}
                     </Text>
                   </View>
                   <Text style={[styles.noteSubject, isActive ? styles.noteSubjectActive : {}]} numberOfLines={1}>
@@ -270,8 +357,12 @@ const StudyMaterials = () => {
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {filteredNotes.map((note) => {
-              const isActive = note.id === activeNoteId;
-              const hoverAnim = useRef(new Animated.Value(0)).current;
+              const isActive = note._id === activeNoteId;
+              // Initialize animation value if it doesn't exist
+              if (!noteAnimValues[note._id || note.id]) {
+                noteAnimValues[note._id || note.id] = new Animated.Value(0);
+              }
+              const hoverAnim = noteAnimValues[note._id || note.id];
 
               const handleHoverIn = () => {
                 Animated.spring(hoverAnim, { toValue: 1, friction: 8, tension: 180, useNativeDriver: true }).start();
@@ -291,8 +382,11 @@ const StudyMaterials = () => {
 
               return (
                 <Pressable
-                  key={note.id}
-                  onPress={() => setActiveNoteId(note.id)}
+                  key={note._id || note.id}
+                  onPress={() => {
+                    setActiveNoteId(note._id);
+                    openFile(note);
+                  }}
                   onHoverIn={handleHoverIn}
                   onHoverOut={handleHoverOut}
                   style={{ marginRight: cardMargin }}
@@ -313,11 +407,11 @@ const StudyMaterials = () => {
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
                       <Image
-                        source={getFileIcon(note.title)}
+                        source={getFileIcon(note.title || note.fileName || 'file.pdf')}
                         style={[styles.noteIcon, { tintColor: isActive ? "#1565c0" : undefined }]}
                       />
                       <Text style={[styles.noteTitle, isActive ? styles.noteTitleActive : {}]} numberOfLines={1}>
-                        {note.title.replace(/\.[^/.]+$/, "")}
+                        {(note.title || note.fileName || 'Untitled').replace(/\.[^/.]+$/, "")}
                       </Text>
                     </View>
                     <Text style={[styles.noteSubject, isActive ? styles.noteSubjectActive : {}]} numberOfLines={1}>

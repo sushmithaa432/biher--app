@@ -69,7 +69,7 @@ const Home: React.FC<HomeProps> = ({ studentInfo, semesters }) => {
       {/* Motivation */}
       <View style={styles.section}>
         <Text style={styles.motivation}>
-          "Keep pushing your limits – small efforts every day lead to success!"
+          &ldquo;Keep pushing your limits – small efforts every day lead to success!&rdquo;
         </Text>
       </View>
     </View>

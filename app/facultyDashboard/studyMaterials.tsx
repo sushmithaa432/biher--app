@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from "@expo/vector-icons";
+import useApi from "../../scripts/UseApi";
 
 interface Material {
   id: string;
@@ -39,6 +40,7 @@ const SUBJECTS = [
 ];
 
 export default function StudyMaterials() {
+  const api = useApi();
   const [uploadSubject, setUploadSubject] = useState("");
   const [folder, setFolder] = useState("");
   const [folders, setFolders] = useState<string[]>([]);
@@ -49,48 +51,79 @@ export default function StudyMaterials() {
   const [ackMessage, setAckMessage] = useState("");
   const [materials, setMaterials] = useState<Material[]>([]);
   const [selectedViewSubject, setSelectedViewSubject] = useState<string>("");
+  const [loading, setLoading] = useState(false);
 
   const pickFile = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({});
-      if (result.type === "success") setFile(result);
+      if (!result.canceled) setFile(result.assets[0]);
     } catch (err) {
       console.log(err);
       Alert.alert("Error picking file");
     }
   };
 
-  const uploadMaterial = () => {
+  const uploadMaterial = async () => {
     if (!uploadSubject || !title) {
       Alert.alert("Please select subject and enter title");
       return;
     }
 
     const selectedFolder = folder.trim() || "General";
+    setLoading(true);
 
-    const newMaterial: Material = {
-      id: Date.now().toString(),
-      subject: uploadSubject,
-      folder: selectedFolder,
-      title,
-      link: link || undefined,
-      fileName: file?.name,
-    };
+    try {
+      const materialData = {
+        subject: uploadSubject,
+        folder: selectedFolder,
+        title,
+        description: "",
+        category: "Notes",
+        link: link || undefined,
+        fileName: file?.name,
+        fileUrl: file?.uri,
+      };
 
-    setMaterials([newMaterial, ...materials]);
-    setAckMessage("✅ Material uploaded successfully!");
+      const res = await api.uploadStudyMaterial(materialData);
+      
+      if (res.data) {
+        setAckMessage("✅ Material uploaded successfully!");
+        setTitle("");
+        setLink("");
+        setFile(null);
+        setShowFolderDropdown(false);
 
-    setTitle("");
-    setLink("");
-    setFile(null);
-    setShowFolderDropdown(false);
+        if (selectedFolder !== "General" && !folders.includes(selectedFolder)) {
+          setFolders([...folders, selectedFolder]);
+        }
 
-    if (selectedFolder !== "General" && !folders.includes(selectedFolder)) {
-      setFolders([...folders, selectedFolder]);
+        // Refresh materials list
+        fetchMaterials();
+      } else {
+        Alert.alert("Error", res.error || "Failed to upload material");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Failed to upload material");
+    } finally {
+      setLoading(false);
+      setTimeout(() => setAckMessage(""), 3000);
     }
-
-    setTimeout(() => setAckMessage(""), 3000);
   };
+
+  const fetchMaterials = async () => {
+    try {
+      const res = await api.getStudyMaterials();
+      if (res.data) {
+        setMaterials(res.data as any[]);
+      }
+    } catch (error) {
+      console.error("Error fetching materials:", error);
+    }
+  };
+
+  React.useEffect(() => {
+    fetchMaterials();
+  }, []);
 
   const filteredFolders = folders.filter((f) =>
     f.toLowerCase().includes(folder.toLowerCase())

@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, FlatList, ScrollView } from "react-native";
 import { Circle, G, Svg } from "react-native-svg";
+import APIService from "../../scripts/apiService";
 
 const semesterCredits = [
   // same 8 semesters data as before

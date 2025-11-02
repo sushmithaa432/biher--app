@@ -1,20 +1,19 @@
-import React, { useState, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  TextInput,
-  Platform,
-  useWindowDimensions,
-  Animated,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import * as XLSX from "xlsx";
-import { saveAs } from "file-saver";
-import Slider from "@react-native-community/slider";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Slider from "@react-native-community/slider";
+import { saveAs } from "file-saver";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  useWindowDimensions,
+  View
+} from "react-native";
+import * as XLSX from "xlsx";
 
 const calculatePassPercentage = (students) => {
   const total = students.length;
@@ -195,7 +194,7 @@ const updateMark = (id: number, field: string, value: string) => {
         /\b([A-Za-z_][A-Za-z0-9_]*)\b/g,
         (match) => String(Number(s[match]) || 0)
       );
-      // eslint-disable-next-line no-new-func
+       
       const res = Function(`"use strict"; return (${expr})`)();
       return Number.isFinite(res) ? Math.round(res) : 0;
     } catch {

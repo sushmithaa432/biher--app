@@ -1,16 +1,17 @@
-import React, { useState, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Animated,
-  TextInput,
-  Alert,
-  Dimensions,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import React, { useRef, useState, useEffect } from "react";
+import {
+  Alert,
+  Animated,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import useApi from "../../scripts/UseApi";
 
 interface Student {
   id: string;
@@ -18,7 +19,7 @@ interface Student {
   rollNo: string;
 }
 
-const SUBJECTS = ["Mathematics", "Physics", "Chemistry"];
+const SUBJECTS = ["Digital Image Processing", "Machine Learning", "Road Safety", "Block Chain Technology"];
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const SCREEN_HEIGHT = 730;
 
@@ -60,9 +61,15 @@ export default function Announcements() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(SCREEN_WIDTH)).current;
   const [allSelected, setAllSelected] = useState(false);
+  const api = useApi();
 
+  // Initialize animated values for ALL students across ALL subjects
   const studentAnimValues = useRef(
-    Object.fromEntries(allStudents[selectedSubject].map((s) => [s.id, new Animated.Value(0)]))
+    Object.fromEntries(
+      SUBJECTS.flatMap(subject => 
+        allStudents[subject].map((s) => [s.id, new Animated.Value(0)])
+      )
+    )
   ).current;
 
   const openSidebar = () => {
@@ -107,10 +114,10 @@ export default function Announcements() {
   };
 
   const toggleSelectAll = () => {
-    const newStatus = allSelected ? "Excluded" : "Included";
+    const newStatus: "Included" | "Excluded" = allSelected ? "Excluded" : "Included";
     const updated = Object.fromEntries(
       allStudents[selectedSubject].map((s) => [s.id, newStatus])
-    );
+    ) as Record<string, "Included" | "Excluded">;
     setStudentStatuses({ ...studentStatuses, ...updated });
     setAllSelected(!allSelected);
 
@@ -127,7 +134,7 @@ export default function Announcements() {
     closeSidebar();
   };
 
-  const sendAnnouncement = () => {
+  const sendAnnouncement = async () => {
     if (!title || !message) {
       Alert.alert("Please fill title and message");
       return;
@@ -135,18 +142,46 @@ export default function Announcements() {
     const includedStudents = allStudents[selectedSubject].filter(
       (s) => studentStatuses[s.id] === "Included"
     );
-    Alert.alert(`Announcement sent to ${includedStudents.length} students ✅`);
-    setTitle("");
-    setMessage("");
-    const resetStatuses = Object.fromEntries(
-      allStudents[selectedSubject].map((s) => [s.id, "Excluded"])
-    );
-    setStudentStatuses({ ...studentStatuses, ...resetStatuses });
-    setAllSelected(false);
-
-    allStudents[selectedSubject].forEach((s) => {
-      studentAnimValues[s.id].setValue(0);
+    
+    console.log('📢 Sending announcement:', {
+      title,
+      subject: selectedSubject,
+      includedCount: includedStudents.length,
+      semester: 4,
+      department: "Computer Science"
     });
+    
+    try {
+      // Send announcement without specific recipients - will go to all students in semester/department
+      const res = await api.createAnnouncement({
+        title,
+        message,
+        subject: selectedSubject,
+        recipients: [], // Empty array - announcement goes to all matching students
+        semester: 4, // All students are in semester 4
+        department: "Computer Science", // All students are in CS
+        isUrgent: false,
+      });
+      if (!res.error) {
+        Alert.alert(`Announcement sent successfully ✅`);
+        console.log('✅ Announcement created successfully:', res);
+        setTitle("");
+        setMessage("");
+        const resetStatuses = Object.fromEntries(
+          allStudents[selectedSubject].map((s) => [s.id, "Excluded" as const])
+        );
+        setStudentStatuses({ ...studentStatuses, ...resetStatuses });
+        setAllSelected(false);
+
+        allStudents[selectedSubject].forEach((s) => {
+          studentAnimValues[s.id]?.setValue(0);
+        });
+      } else {
+        Alert.alert("Failed to send announcement");
+      }
+    } catch (error) {
+      Alert.alert("Error sending announcement");
+    }
   };
 
   const currentStudents = allStudents[selectedSubject];
@@ -231,6 +266,11 @@ export default function Announcements() {
           {/* Scrollable student list */}
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
             {currentStudents.map((s, idx) => {
+              // Ensure animated value exists for this student
+              if (!studentAnimValues[s.id]) {
+                studentAnimValues[s.id] = new Animated.Value(0);
+              }
+              
               const bgColor = studentAnimValues[s.id].interpolate({
                 inputRange: [0, 1],
                 outputRange: ["#f8faff", "#dcfce7"],

@@ -1,16 +1,18 @@
 // app/studentdashboard/feedback.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  Modal,
-  TextInput,
   Alert,
-  StyleSheet,
+  Image,
+  Modal,
   ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { io } from "socket.io-client";
+import useApi from "../../scripts/UseApi";
 
 interface Faculty {
   id: number;
@@ -23,14 +25,43 @@ interface FeedbackProps {
 }
 
 export default function Feedback({ facultyProfiles }: FeedbackProps) {
+  const api = useApi();
   const [selectedFaculty, setSelectedFaculty] = useState<string | null>(null);
+  const [selectedFacultyId, setSelectedFacultyId] = useState<string | null>(null);
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackVisible, setFeedbackVisible] = useState(false);
   const [rating, setRating] = useState(0);
+  const [socket, setSocket] = useState<any>(null);
+  const [facultyList, setFacultyList] = useState<any[]>([]);
 
-  const handleSubmit = () => {
-    if (!feedbackText.trim() || !selectedFaculty) {
-      Alert.alert("Error", "Please enter feedback before submitting.");
+  useEffect(() => {
+    // Fetch faculty list
+    const fetchFaculty = async () => {
+      const res = await api.getFacultyList();
+      if (res.data) {
+        setFacultyList(res.data as any[]);
+      }
+    };
+    fetchFaculty();
+
+    // Initialize socket connection
+    const newSocket = io("http://172.29.95.215:5000");
+    setSocket(newSocket);
+
+    // Listen for real-time feedback updates
+    newSocket.on('feedbackSubmitted', (data) => {
+      console.log('New feedback submitted:', data);
+      // Optionally refresh faculty list or show notification
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, []);
+
+  const handleSubmit = async () => {
+    if (!feedbackText.trim() || !selectedFacultyId) {
+      Alert.alert("Error", "Please select a faculty and enter feedback before submitting.");
       return;
     }
     if (rating === 0) {
@@ -38,14 +69,46 @@ export default function Feedback({ facultyProfiles }: FeedbackProps) {
       return;
     }
 
-    Alert.alert(
-      "Feedback Submitted",
-      `Faculty: ${selectedFaculty}\nRating: ${rating} ⭐\n\n${feedbackText}`
-    );
+    console.log('📝 Submitting feedback:', {
+      facultyId: selectedFacultyId,
+      facultyName: selectedFaculty,
+      rating,
+      comments: feedbackText
+    });
 
-    setFeedbackText("");
-    setFeedbackVisible(false);
-    setRating(0);
+    try {
+      const res = await api.submitFeedback({
+        facultyId: selectedFacultyId,
+        subject: "General", // You can make this dynamic
+        rating,
+        comments: feedbackText,
+        categories: {
+          teachingQuality: rating,
+          communicationSkills: rating,
+          availability: rating,
+          subjectKnowledge: rating,
+        },
+        anonymous: false,
+        semester: 1, // You can make this dynamic
+      });
+
+      console.log('📝 Feedback submission response:', res);
+
+      if (res.data) {
+        Alert.alert("Success", "Feedback submitted successfully!");
+        setFeedbackText("");
+        setFeedbackVisible(false);
+        setRating(0);
+        setSelectedFaculty(null);
+        setSelectedFacultyId(null);
+      } else {
+        console.error('❌ Feedback submission error:', res.error);
+        Alert.alert("Error", res.error || "Failed to submit feedback");
+      }
+    } catch (error) {
+      console.error('❌ Feedback submission exception:', error);
+      Alert.alert("Error", "Failed to submit feedback");
+    }
   };
 
   const renderStars = () => {
@@ -64,23 +127,26 @@ export default function Feedback({ facultyProfiles }: FeedbackProps) {
 
   return (
     <ScrollView style={{ flex: 1, padding: 10 }}>
-      {facultyProfiles.map((f) => (
-        <View key={f.id} style={styles.facultyCard}>
+      {facultyList.length > 0 ? facultyList.map((f) => (
+        <View key={f._id} style={styles.facultyCard}>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
-            <Image source={f.pic} style={styles.facultyPic} />
+            <Image source={require("../../assets/faculty.png")} style={styles.facultyPic} />
             <Text style={{ fontWeight: "bold" }}>{f.name}</Text>
           </View>
           <TouchableOpacity
             style={styles.giveFeedbackBtn}
             onPress={() => {
               setSelectedFaculty(f.name);
+              setSelectedFacultyId(f._id);
               setFeedbackVisible(true);
             }}
           >
             <Text style={{ color: "#fff" }}>Give Feedback</Text>
           </TouchableOpacity>
         </View>
-      ))}
+      )) : (
+        <Text style={{ textAlign: "center", marginTop: 20 }}>Loading faculty list...</Text>
+      )}
 
       {/* Feedback Modal */}
       <Modal visible={feedbackVisible} transparent animationType="slide">
