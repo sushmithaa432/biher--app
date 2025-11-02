@@ -11,12 +11,16 @@ exports.getStudentMaterials = async (req, res) => {
     if (subject) query.subject = subject;
     if (folder && folder !== "All") query.folder = folder;
 
+    console.log('📚 Fetching study materials with query:', query);
+
     const materials = await StudyMaterial.find(query)
       .populate("facultyId", "name email")
       .sort({ createdAt: -1 });
 
-    res.json(materials);
+    console.log(`📚 Found ${materials.length} study materials`);
+    res.json({ data: materials });
   } catch (error) {
+    console.error('❌ Error fetching study materials:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -38,7 +42,7 @@ exports.getMaterialsBySubject = async (req, res) => {
       groupedByFolder[material.folder].push(material);
     });
 
-    res.json(groupedByFolder);
+    res.json({ data: groupedByFolder });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -50,7 +54,18 @@ exports.uploadMaterial = async (req, res) => {
     const { subject, folder, title, description, category, link, fileUrl, fileName } = req.body;
     const faculty = await Faculty.findOne({ userId: req.user.userId });
 
-    if (!faculty) return res.status(404).json({ error: "Faculty not found" });
+    if (!faculty) {
+      console.log('❌ Faculty not found for userId:', req.user.userId);
+      return res.status(404).json({ error: "Faculty not found" });
+    }
+
+    console.log('📚 Uploading study material:', {
+      title,
+      subject,
+      folder: folder || "General",
+      category,
+      facultyName: faculty.name
+    });
 
     const material = new StudyMaterial({
       facultyId: faculty._id,
@@ -65,8 +80,26 @@ exports.uploadMaterial = async (req, res) => {
     });
 
     await material.save();
-    res.status(201).json({ message: "Material uploaded successfully", material });
+    await material.populate("facultyId", "name email");
+
+    console.log(`✅ Study material saved to DB with ID: ${material._id}`);
+
+    // Emit real-time study material upload
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('studyMaterialUploaded', {
+        material: material,
+        facultyName: faculty.name,
+        subject: subject
+      });
+      console.log(`📡 Socket event 'studyMaterialUploaded' emitted`);
+    } else {
+      console.log('⚠️ Socket.IO not available');
+    }
+
+    res.status(201).json({ message: "Material uploaded successfully", data: material });
   } catch (error) {
+    console.error('❌ Error uploading study material:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -131,7 +164,7 @@ exports.incrementDownloads = async (req, res) => {
 exports.getAllSubjects = async (req, res) => {
   try {
     const subjects = await StudyMaterial.distinct("subject");
-    res.json(subjects.sort());
+    res.json({ data: subjects.sort() });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

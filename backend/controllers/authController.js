@@ -4,7 +4,7 @@ const Student = require("../models/Student");
 const Faculty = require("../models/Faculty");
 
 const generateToken = (userId, userType) => {
-  return jwt.sign({ userId, userType }, process.env.JWT_SECRET || "your_jwt_secret_key_change_this_in_production", { expiresIn: "7d" });
+  return jwt.sign({ userId, userType }, process.env.JWT_SECRET || "biherApp2026@SecureKey", { expiresIn: "7d" });
 };
 
 exports.login = async (req, res) => {
@@ -16,25 +16,20 @@ exports.login = async (req, res) => {
     }
 
     const user = await User.findOne({ username });
-    if (!user || !user.isActive) {
+    if (!user) {
+      console.log("User not found:", username);
       return res.status(401).json({ error: "Invalid username or password" });
     }
 
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
+      console.log("Invalid password for user:", username);
       return res.status(401).json({ error: "Invalid username or password" });
     }
 
     const token = generateToken(user._id, user.userType);
     user.lastLogin = new Date();
     await user.save();
-
-    let userData = null;
-    if (user.userType === "student") {
-      userData = await Student.findOne({ userId: user._id });
-    } else if (user.userType === "faculty") {
-      userData = await Faculty.findOne({ userId: user._id });
-    }
 
     res.json({
       message: "Login successful",
@@ -44,10 +39,10 @@ exports.login = async (req, res) => {
         username: user.username,
         email: user.email,
         userType: user.userType,
-        profile: userData,
       },
     });
   } catch (error) {
+    console.error("Login Error:", error);
     res.status(500).json({ error: error.message });
   }
 };

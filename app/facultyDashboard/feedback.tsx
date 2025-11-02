@@ -2,6 +2,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from "react-native";
+import { io } from "socket.io-client";
 import useApi from "../../scripts/UseApi";
 
 export default function FacultyFeedback() {
@@ -15,9 +16,25 @@ export default function FacultyFeedback() {
     avgAvailability: 0,
     avgSubjectKnowledge: 0,
   });
+  const [socket, setSocket] = useState<any>(null);
 
   useEffect(() => {
     fetchFeedback();
+
+    // Initialize socket connection
+    const newSocket = io("http://172.29.95.215:5000");
+    setSocket(newSocket);
+
+    // Listen for real-time feedback updates
+    newSocket.on('feedbackSubmitted', (data) => {
+      console.log('New feedback received:', data);
+      // Refresh feedback list
+      fetchFeedback();
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
   }, []);
 
   const fetchFeedback = async () => {

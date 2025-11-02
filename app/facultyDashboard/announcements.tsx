@@ -1,268 +1,433 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Modal,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  Animated,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import useApi from "../../scripts/UseApi";
 
-export default function FacultyAnnouncements() {
-  const {
-    getFacultyAnnouncements,
-    createAnnouncement,
-    updateAnnouncement,
-    deleteAnnouncement,
-    loading,
-  } = useApi();
+interface Student {
+  id: string;
+  name: string;
+  rollNo: string;
+}
 
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: "", message: "", isUrgent: false, semester: 1, department: "" });
+const SUBJECTS = ["Digital Image Processing", "Machine Learning", "Road Safety", "Block Chain Technology"];
+const SCREEN_WIDTH = Dimensions.get("window").width;
+const SCREEN_HEIGHT = 730;
 
-  useEffect(() => {
-    fetchAnnouncements();
-  }, []);
+// Function to generate roll numbers
+const generateRollNo = (subject: string, index: number) => {
+  const prefixMap: Record<string, string> = {
+    Mathematics: "IT",
+    Physics: "PH",
+    Chemistry: "CH",
+  };
+  const prefix = prefixMap[subject] || "XX";
+  return `U22${prefix}${String(index + 1).padStart(3, "0")}`;
+};
 
-  const fetchAnnouncements = async () => {
-    const { data } = await getFacultyAnnouncements();
-    if (data) setAnnouncements(Array.isArray(data) ? data : []);
+const allStudents: Record<string, Student[]> = Object.fromEntries(
+  SUBJECTS.map((subject) => [
+    subject,
+    Array.from({ length: 50 }, (_, i) => ({
+      id: `${subject}-S${i + 1}`,
+      name: `Student ${i + 1}`,
+      rollNo: generateRollNo(subject, i),
+    })),
+  ])
+);
+
+const statusColors: Record<"Included" | "Excluded", string> = {
+  Included: "#16a34a",
+  Excluded: "#ef4444",
+};
+
+export default function Announcements() {
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [selectedSubject, setSelectedSubject] = useState(SUBJECTS[0]);
+  const [studentStatuses, setStudentStatuses] = useState<Record<string, "Included" | "Excluded">>(
+    Object.fromEntries(allStudents[SUBJECTS[0]].map((s) => [s.id, "Excluded"]))
+  );
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const slideAnim = useRef(new Animated.Value(SCREEN_WIDTH)).current;
+  const [allSelected, setAllSelected] = useState(false);
+  const api = useApi();
+
+  // Initialize animated values for ALL students across ALL subjects
+  const studentAnimValues = useRef(
+    Object.fromEntries(
+      SUBJECTS.flatMap(subject => 
+        allStudents[subject].map((s) => [s.id, new Animated.Value(0)])
+      )
+    )
+  ).current;
+
+  const openSidebar = () => {
+    setIsSidebarOpen(true);
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
   };
 
-  const handleCreate = async () => {
-    if (!form.title || !form.message) {
-      Alert.alert("Error", "Title and message required");
+  const closeSidebar = () => {
+    Animated.timing(slideAnim, {
+      toValue: SCREEN_WIDTH,
+      duration: 300,
+      useNativeDriver: true,
+    }).start(() => setIsSidebarOpen(false));
+  };
+
+  const toggleStatus = (studentId: string) => {
+    const current = studentStatuses[studentId];
+    const newStatus = current === "Included" ? "Excluded" : "Included";
+    setStudentStatuses({
+      ...studentStatuses,
+      [studentId]: newStatus,
+    });
+
+    Animated.timing(studentAnimValues[studentId], {
+      toValue: newStatus === "Included" ? 1 : 0,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const handleSubjectChange = (subject: string) => {
+    setSelectedSubject(subject);
+    const newStatuses = Object.fromEntries(
+      allStudents[subject].map((s) => [s.id, studentStatuses[s.id] || "Excluded"])
+    );
+    setStudentStatuses({ ...studentStatuses, ...newStatuses });
+    setAllSelected(Object.values(newStatuses).every((status) => status === "Included"));
+  };
+
+  const toggleSelectAll = () => {
+    const newStatus: "Included" | "Excluded" = allSelected ? "Excluded" : "Included";
+    const updated = Object.fromEntries(
+      allStudents[selectedSubject].map((s) => [s.id, newStatus])
+    ) as Record<string, "Included" | "Excluded">;
+    setStudentStatuses({ ...studentStatuses, ...updated });
+    setAllSelected(!allSelected);
+
+    allStudents[selectedSubject].forEach((s) => {
+      Animated.timing(studentAnimValues[s.id], {
+        toValue: newStatus === "Included" ? 1 : 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    });
+  };
+
+  const confirmSelection = () => {
+    closeSidebar();
+  };
+
+  const sendAnnouncement = async () => {
+    if (!title || !message) {
+      Alert.alert("Please fill title and message");
       return;
     }
-    const { error } = await createAnnouncement(form);
-    if (!error) {
-      Alert.alert("Success", "Announcement created!");
-      resetForm();
-      fetchAnnouncements();
-    } else {
-      Alert.alert("Error", error);
-    }
-  };
-
-  const handleUpdate = async () => {
-    if (!editingId) return;
-    const { error } = await updateAnnouncement(editingId, form);
-    if (!error) {
-      Alert.alert("Success", "Updated!");
-      resetForm();
-      fetchAnnouncements();
-    } else {
-      Alert.alert("Error", error);
-    }
-  };
-
-  const handleDelete = (id: string) => {
-    Alert.alert("Delete?", "Are you sure?", [
-      { text: "Cancel" },
-      {
-        text: "Delete",
-        onPress: async () => {
-          const { error } = await deleteAnnouncement(id);
-          if (!error) {
-            Alert.alert("Success", "Deleted!");
-            fetchAnnouncements();
-          } else {
-            Alert.alert("Error", error);
-          }
-        },
-      },
-    ]);
-  };
-
-  const resetForm = () => {
-    setForm({ title: "", message: "", isUrgent: false, semester: 1, department: "" });
-    setEditingId(null);
-    setShowModal(false);
-  };
-
-  if (loading) {
-    return (
-      <View style={[styles.container, styles.centerContent]}>
-        <ActivityIndicator size="large" color="#0758af" />
-      </View>
+    const includedStudents = allStudents[selectedSubject].filter(
+      (s) => studentStatuses[s.id] === "Included"
     );
-  }
+    
+    console.log('📢 Sending announcement:', {
+      title,
+      subject: selectedSubject,
+      includedCount: includedStudents.length,
+      semester: 4,
+      department: "Computer Science"
+    });
+    
+    try {
+      // Send announcement without specific recipients - will go to all students in semester/department
+      const res = await api.createAnnouncement({
+        title,
+        message,
+        subject: selectedSubject,
+        recipients: [], // Empty array - announcement goes to all matching students
+        semester: 4, // All students are in semester 4
+        department: "Computer Science", // All students are in CS
+        isUrgent: false,
+      });
+      if (!res.error) {
+        Alert.alert(`Announcement sent successfully ✅`);
+        console.log('✅ Announcement created successfully:', res);
+        setTitle("");
+        setMessage("");
+        const resetStatuses = Object.fromEntries(
+          allStudents[selectedSubject].map((s) => [s.id, "Excluded" as const])
+        );
+        setStudentStatuses({ ...studentStatuses, ...resetStatuses });
+        setAllSelected(false);
+
+        allStudents[selectedSubject].forEach((s) => {
+          studentAnimValues[s.id]?.setValue(0);
+        });
+      } else {
+        Alert.alert("Failed to send announcement");
+      }
+    } catch (error) {
+      Alert.alert("Error sending announcement");
+    }
+  };
+
+  const currentStudents = allStudents[selectedSubject];
+  const selectedCount = Object.values(studentStatuses).filter((s) => s === "Included").length;
+  const excludedCount = currentStudents.length - selectedCount;
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        onPress={() => {
-          resetForm();
-          setShowModal(true);
-        }}
-        style={styles.createBtn}
-      >
-        <Ionicons name="add-circle" size={20} color="#fff" />
-        <Text style={styles.createBtnText}>New Announcement</Text>
-      </TouchableOpacity>
+      {/* Main screen is fixed, not scrollable */}
+      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
+        <Ionicons
+          name="megaphone-outline"
+          size={28}
+          color="#004aad"
+          style={{ marginRight: 8 }}
+        />
+        <Text style={styles.header}>Create Announcement</Text>
+      </View>
 
-      <FlatList
-        data={announcements}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.title}>{item.title}</Text>
-                <Text style={styles.meta}>
-                  {new Date(item.createdAt).toLocaleDateString()} • Semester {item.semester}
-                </Text>
-              </View>
-              {item.isUrgent && <Text style={styles.urgentBadge}>⚠️ URGENT</Text>}
-            </View>
-            <Text style={styles.message}>{item.message}</Text>
-            <View style={styles.actions}>
-              <TouchableOpacity
-                onPress={() => {
-                  setEditingId(item._id);
-                  setForm({
-                    title: item.title,
-                    message: item.message,
-                    isUrgent: item.isUrgent,
-                    semester: item.semester,
-                    department: item.department,
-                  });
-                  setShowModal(true);
-                }}
-              >
-                <Ionicons name="pencil" size={20} color="#0758af" />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleDelete(item._id)}>
-                <Ionicons name="trash" size={20} color="#e74c3c" />
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-        keyExtractor={(item) => item._id}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="megaphone-outline" size={48} color="#999" />
-            <Text style={styles.emptyText}>No announcements yet</Text>
-          </View>
-        }
+      <Text style={styles.label}>Select Subject</Text>
+      <View style={{ flexDirection: "row", marginVertical: 5 }}>
+        {SUBJECTS.map((subj) => (
+          <TouchableOpacity
+            key={subj}
+            style={[
+              styles.subjectButton,
+              subj === selectedSubject && { backgroundColor: "#007bff" },
+            ]}
+            onPress={() => handleSubjectChange(subj)}
+          >
+            <Text style={{ color: subj === selectedSubject ? "#fff" : "#000" }}>{subj}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <Text style={styles.label}>Title</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="Enter title"
+        value={title}
+        onChangeText={setTitle}
       />
 
-      {/* Modal */}
-      <Modal visible={showModal} animationType="slide">
-        <ScrollView style={styles.modalContent}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              {editingId ? "Edit" : "Create"} Announcement
+      <Text style={styles.label}>Message</Text>
+      <TextInput
+        style={[styles.input, { height: 100 }]}
+        placeholder="Enter message"
+        value={message}
+        onChangeText={setMessage}
+        multiline
+      />
+
+      <TouchableOpacity style={styles.selectButton} onPress={openSidebar}>
+        <Text style={{ color: "#fff", fontWeight: "bold" }}>
+          {selectedCount > 0 ? `${selectedCount} Students Selected` : "Select Students"}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.sendButton} onPress={sendAnnouncement}>
+        <Text style={{ color: "#fff", fontWeight: "bold" }}>Send Announcement</Text>
+      </TouchableOpacity>
+
+      {/* Sidebar */}
+      {isSidebarOpen && (
+        <Animated.View
+          style={[styles.sidebar, { transform: [{ translateX: slideAnim }] }]}
+        >
+          <Text style={styles.sidebarHeader}>Select Students ({selectedSubject})</Text>
+
+          <TouchableOpacity style={styles.selectAllBtnModern} onPress={toggleSelectAll}>
+            <Ionicons
+              name={allSelected ? "close-circle-outline" : "checkmark-circle-outline"}
+              size={20}
+              color="#fff"
+              style={{ marginRight: 5 }}
+            />
+            <Text style={{ color: "#fff", fontWeight: "600" }}>
+              {allSelected ? "Unselect All" : "Select All"}
             </Text>
-            <TouchableOpacity onPress={resetForm}>
-              <Ionicons name="close" size={24} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.label}>Title *</Text>
-          <TextInput
-            placeholder="Announcement title"
-            value={form.title}
-            onChangeText={(text) => setForm({ ...form, title: text })}
-            style={styles.input}
-          />
-
-          <Text style={styles.label}>Message *</Text>
-          <TextInput
-            placeholder="Announcement message"
-            value={form.message}
-            onChangeText={(text) => setForm({ ...form, message: text })}
-            multiline
-            numberOfLines={5}
-            style={[styles.input, styles.textarea]}
-          />
-
-          <Text style={styles.label}>Semester</Text>
-          <View style={styles.semesterContainer}>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
-              <TouchableOpacity
-                key={sem}
-                onPress={() => setForm({ ...form, semester: sem })}
-                style={[styles.semBtn, form.semester === sem && styles.semBtnActive]}
-              >
-                <Text style={[styles.semBtnText, form.semester === sem && styles.semBtnTextActive]}>
-                  {sem}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            onPress={() => setForm({ ...form, isUrgent: !form.isUrgent })}
-            style={styles.checkbox}
-          >
-            <Ionicons name={form.isUrgent ? "checkbox" : "square-outline"} size={24} color="#0758af" />
-            <Text style={styles.checkboxLabel}>Mark as Urgent</Text>
           </TouchableOpacity>
 
-          <View style={styles.buttonGroup}>
-            <TouchableOpacity
-              onPress={editingId ? handleUpdate : handleCreate}
-              style={styles.primaryBtn}
-            >
-              <Text style={styles.primaryBtnText}>{editingId ? "Update" : "Create"}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={resetForm} style={styles.secondaryBtn}>
-              <Text style={styles.secondaryBtnText}>Cancel</Text>
+          {/* Scrollable student list */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+            {currentStudents.map((s, idx) => {
+              // Ensure animated value exists for this student
+              if (!studentAnimValues[s.id]) {
+                studentAnimValues[s.id] = new Animated.Value(0);
+              }
+              
+              const bgColor = studentAnimValues[s.id].interpolate({
+                inputRange: [0, 1],
+                outputRange: ["#f8faff", "#dcfce7"],
+              });
+              const borderColor = studentAnimValues[s.id].interpolate({
+                inputRange: [0, 1],
+                outputRange: [statusColors["Excluded"], statusColors["Included"]],
+              });
+
+              return (
+                <Animated.View
+                  key={s.id}
+                  style={[styles.studentItem, { backgroundColor: bgColor, borderLeftColor: borderColor }]}
+                >
+                  <TouchableOpacity
+                    style={{ flex: 1, flexDirection: "row", justifyContent: "space-between" }}
+                    onPress={() => toggleStatus(s.id)}
+                  >
+                    <Text>{`#${idx + 1} ${s.name} (${s.rollNo})`}</Text>
+                    <Text
+                      style={{
+                        color:
+                          studentStatuses[s.id] === "Included"
+                            ? statusColors["Included"]
+                            : statusColors["Excluded"],
+                        fontWeight: "600",
+                      }}
+                    >
+                      {studentStatuses[s.id]}
+                    </Text>
+                  </TouchableOpacity>
+                </Animated.View>
+              );
+            })}
+          </ScrollView>
+
+          {/* Fixed bottom bar */}
+          <View style={styles.bottomBar}>
+            <Text style={{ fontSize: 16, fontWeight: "600", color: "#ef4444" }}>
+              Excluded: {excludedCount}
+            </Text>
+            <TouchableOpacity style={styles.tickButton} onPress={confirmSelection}>
+              <Ionicons name="checkmark-outline" size={28} color="#fff" />
             </TouchableOpacity>
           </View>
-        </ScrollView>
-      </Modal>
+        </Animated.View>
+      )}
+
+      {isSidebarOpen && <TouchableOpacity style={styles.overlay} onPress={closeSidebar} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f5f7fb" },
-  centerContent: { justifyContent: "center", alignItems: "center" },
-  createBtn: {
+  container: { flex: 1, paddingHorizontal: 30, paddingTop: 30, backgroundColor: "#f2f6ff" },
+  header: { fontSize: 20, fontWeight: "bold", color: "#004aad" },
+  label: { fontWeight: "bold", marginTop: 10, color: "#003580" },
+  input: {
+    borderWidth: 1,
+    borderColor: "#aac4ff",
+    borderRadius: 5,
+    padding: 10,
+    backgroundColor: "#fff",
+    marginTop: 5,
+  },
+  selectButton: {
+    backgroundColor: "#007bff",
+    padding: 12,
+    marginTop: 15,
+    alignItems: "center",
+    borderRadius: 6,
+  },
+  sendButton: {
+    backgroundColor: "#16a34a",
+    padding: 12,
+    marginTop: 10,
+    alignItems: "center",
+    borderRadius: 6,
+  },
+  subjectButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#007bff",
+    marginRight: 8,
+  },
+  sidebar: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 500,
+    height: SCREEN_HEIGHT,
+    backgroundColor: "#fff",
+    padding: 10,
+    zIndex: 20,
+    elevation: 10,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+  },
+  sidebarHeader: {
+    fontWeight: "bold",
+    fontSize: 16,
+    marginBottom: 10,
+    color: "#004aad",
+  },
+  selectAllBtnModern: {
     flexDirection: "row",
-    backgroundColor: "#0758af",
-    margin: 16,
-    padding: 14,
-    borderRadius: 8,
+    backgroundColor: "#007bff",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    alignItems: "center",
+    alignSelf: "flex-start",
+  },
+  studentItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderLeftWidth: 5,
+    borderRadius: 5,
+    marginBottom: 5,
+  },
+  bottomBar: {
+    position: "absolute",
+    bottom: 10,
+    left: 10,
+    right: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    padding: 10,
+    borderRadius: 10,
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+  },
+  tickButton: {
+    backgroundColor: "#16a34a",
+    borderRadius: 25,
+    width: 50,
+    height: 50,
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
   },
-  createBtnText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
-  card: { backgroundColor: "#fff", margin: 12, padding: 16, borderRadius: 12, elevation: 2 },
-  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 },
-  title: { fontSize: 16, fontWeight: "bold", color: "#333", marginBottom: 4 },
-  meta: { fontSize: 12, color: "#999" },
-  urgentBadge: { color: "#e74c3c", fontWeight: "bold", paddingHorizontal: 8, paddingVertical: 4, backgroundColor: "#ffe0e0", borderRadius: 4 },
-  message: { fontSize: 14, color: "#555", lineHeight: 20, marginBottom: 12 },
-  actions: { flexDirection: "row", gap: 16 },
-  emptyContainer: { justifyContent: "center", alignItems: "center", paddingVertical: 80 },
-  emptyText: { fontSize: 14, color: "#999", marginTop: 12 },
-  modalContent: { flex: 1, backgroundColor: "#fff", padding: 16 },
-  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  modalTitle: { fontSize: 20, fontWeight: "bold", color: "#0758af" },
-  label: { fontSize: 14, fontWeight: "600", color: "#333", marginTop: 16, marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: "#ddd", borderRadius: 8, padding: 12, fontSize: 14 },
-  textarea: { minHeight: 100, textAlignVertical: "top" },
-  semesterContainer: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  semBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6, backgroundColor: "#e0e0e0" },
-  semBtnActive: { backgroundColor: "#0758af" },
-  semBtnText: { fontSize: 12, fontWeight: "600", color: "#333" },
-  semBtnTextActive: { color: "#fff" },
-  checkbox: { flexDirection: "row", alignItems: "center", marginTop: 16, gap: 10 },
-  checkboxLabel: { fontSize: 14, color: "#333" },
-  buttonGroup: { gap: 12, marginTop: 24, marginBottom: 40 },
-  primaryBtn: { backgroundColor: "#0758af", padding: 14, borderRadius: 8, alignItems: "center" },
-  primaryBtnText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
-  secondaryBtn: { backgroundColor: "#e0e0e0", padding: 14, borderRadius: 8, alignItems: "center" },
-  secondaryBtnText: { color: "#333", fontWeight: "600", fontSize: 16 },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    zIndex: 15,
+  },
 });

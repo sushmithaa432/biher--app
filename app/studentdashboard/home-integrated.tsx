@@ -142,7 +142,7 @@ const Home: React.FC = () => {
       {/* Motivation */}
       <View style={styles.section}>
         <Text style={styles.motivation}>
-          "Keep pushing your limits – small efforts every day lead to success! 🚀"
+          &lqub;Keep pushing your limits – small efforts every day lead to success! 🚀&rqub;
         </Text>
       </View>
 

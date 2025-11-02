@@ -11,7 +11,7 @@ const Marks = require("../models/Marks");
 const Feedback = require("../models/Feedback");
 const StudyMaterial = require("../models/StudyMaterial");
 
-const DB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/biher";
+const DB_URI = process.env.MONGODB_URI || "mongodb://mongodb+srv://biherapp_db_user:2026@cluster0.wcboi7v.mongodb.net/biherAppDB";
 
 async function seedDatabase() {
   try {
@@ -111,80 +111,27 @@ async function seedDatabase() {
     }
     console.log();
 
-    // Create student users and records
+    // Create student users and records (U22IT001 to U22IT050)
     console.log("👨‍🎓 Creating student users and records...");
-    const studentData = [
-      {
-        username: "student1",
-        email: "student1@biher.edu",
+    const studentData = [];
+    for (let i = 1; i <= 50; i++) {
+      const rollNo = `U22IT${String(i).padStart(3, '0')}`;
+      const student = {
+        username: `student${i}`,
+        email: `student${i}@biher.edu`,
         password: "password123",
-        rollNo: "IT21001",
-        name: "Arjun Patel",
-        phone: "9123456789",
+        rollNo: rollNo,
+        name: `Student ${i}`,
+        phone: `912345${String(6789 + i).padStart(4, '0')}`,
         department: "Computer Science",
         semester: 4,
-        batch: 2021,
-        cgpa: 8.5,
+        batch: 2022,
+        cgpa: (7.0 + Math.random() * 3).toFixed(1), // Random CGPA between 7.0-10.0
         totalCredits: 120,
-        obtainedCredits: 115,
-      },
-      {
-        username: "student2",
-        email: "student2@biher.edu",
-        password: "password123",
-        rollNo: "IT21002",
-        name: "Priya Sharma",
-        phone: "9123456790",
-        department: "Computer Science",
-        semester: 4,
-        batch: 2021,
-        cgpa: 8.2,
-        totalCredits: 120,
-        obtainedCredits: 112,
-      },
-      {
-        username: "student3",
-        email: "student3@biher.edu",
-        password: "password123",
-        rollNo: "IT21003",
-        name: "Rahul Kumar",
-        phone: "9123456791",
-        department: "Computer Science",
-        semester: 4,
-        batch: 2021,
-        cgpa: 7.8,
-        totalCredits: 120,
-        obtainedCredits: 108,
-      },
-      {
-        username: "student4",
-        email: "student4@biher.edu",
-        password: "password123",
-        rollNo: "IT21004",
-        name: "Neha Gupta",
-        phone: "9123456792",
-        department: "Computer Science",
-        semester: 4,
-        batch: 2021,
-        cgpa: 8.9,
-        totalCredits: 120,
-        obtainedCredits: 118,
-      },
-      {
-        username: "student5",
-        email: "student5@biher.edu",
-        password: "password123",
-        rollNo: "IT21005",
-        name: "Vikram Singh",
-        phone: "9123456793",
-        department: "Computer Science",
-        semester: 4,
-        batch: 2021,
-        cgpa: 7.5,
-        totalCredits: 120,
-        obtainedCredits: 105,
-      },
-    ];
+        obtainedCredits: 100 + Math.floor(Math.random() * 20), // Random credits between 100-120
+      };
+      studentData.push(student);
+    }
 
     const createdStudents = [];
     for (const std of studentData) {
@@ -220,11 +167,11 @@ async function seedDatabase() {
     const announcements = [
       {
         facultyId: createdFaculty[0]._id,
-        subject: "Data Structures",
+        subject: "Computer Networks",
         title: "Semester Exam Schedule Released",
         message:
-          "The exam schedule for the current semester has been released. Please check your emails or the university portal for details.",
-        semester: 4,
+          "Test data`",
+        semester: 8,
         isUrgent: true,
         readBy: [createdStudents[0]._id],
       },

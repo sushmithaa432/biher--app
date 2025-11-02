@@ -6,11 +6,18 @@ const Faculty = require("../models/Faculty");
 exports.getFacultyFeedback = async (req, res) => {
   try {
     const faculty = await Faculty.findOne({ userId: req.user.userId });
-    if (!faculty) return res.status(404).json({ error: "Faculty not found" });
+    if (!faculty) {
+      console.log('❌ Faculty not found for userId:', req.user.userId);
+      return res.status(404).json({ error: "Faculty not found" });
+    }
+
+    console.log('📝 Fetching feedback for faculty:', faculty.name);
 
     const feedback = await Feedback.find({ facultyId: faculty._id })
       .populate("studentId", "name rollNo email")
       .sort({ createdAt: -1 });
+
+    console.log(`📝 Found ${feedback.length} feedback entries for ${faculty.name}`);
 
     // Calculate average ratings
     const avgRating = feedback.length > 0 ? (feedback.reduce((sum, f) => sum + f.rating, 0) / feedback.length).toFixed(2) : 0;
@@ -20,7 +27,7 @@ exports.getFacultyFeedback = async (req, res) => {
     const avgKnowledge = feedback.length > 0 ? (feedback.reduce((sum, f) => sum + (f.categories?.subjectKnowledge || 0), 0) / feedback.length).toFixed(2) : 0;
 
     res.json({
-      feedback,
+      data: feedback,
       statistics: {
         totalFeedback: feedback.length,
         averageRating: avgRating,
@@ -31,6 +38,7 @@ exports.getFacultyFeedback = async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('❌ Error fetching faculty feedback:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -41,18 +49,21 @@ exports.submitFeedback = async (req, res) => {
     const { facultyId, subject, rating, comments, categories, anonymous, semester } = req.body;
     const student = await Student.findOne({ userId: req.user.userId });
 
-    if (!student) return res.status(404).json({ error: "Student not found" });
+    if (!student) {
+      console.log('❌ Student not found for userId:', req.user.userId);
+      return res.status(404).json({ error: "Student not found" });
+    }
 
-    // Check if student already submitted feedback for this faculty/subject
-    const existingFeedback = await Feedback.findOne({
-      studentId: student._id,
+    console.log('📝 Submitting feedback:', {
+      studentName: student.name,
       facultyId,
       subject,
+      rating,
+      anonymous
     });
 
-    if (existingFeedback) {
-      return res.status(400).json({ error: "You have already submitted feedback for this subject" });
-    }
+    // Allow multiple feedback submissions - no duplicate check
+    // Students can submit feedback multiple times
 
     const feedback = new Feedback({
       studentId: student._id,
@@ -66,8 +77,26 @@ exports.submitFeedback = async (req, res) => {
     });
 
     await feedback.save();
-    res.status(201).json({ message: "Feedback submitted successfully", feedback });
+    await feedback.populate('studentId', 'name rollNo email');
+
+    console.log(`✅ Feedback saved to DB with ID: ${feedback._id}`);
+
+    // Emit real-time feedback update
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('feedbackSubmitted', {
+        feedback: feedback,
+        facultyId: facultyId,
+        studentName: student.name
+      });
+      console.log(`📡 Socket event 'feedbackSubmitted' emitted for faculty ${facultyId}`);
+    } else {
+      console.log('⚠️ Socket.IO not available');
+    }
+
+    res.status(201).json({ message: "Feedback submitted successfully", data: feedback });
   } catch (error) {
+    console.error('❌ Error submitting feedback:', error);
     res.status(500).json({ error: error.message });
   }
 };
@@ -75,9 +104,12 @@ exports.submitFeedback = async (req, res) => {
 // Get all faculty for feedback
 exports.getAllFaculty = async (req, res) => {
   try {
+    console.log('📝 Fetching all faculty for feedback list');
     const faculty = await Faculty.find({ isActive: true }).select("name email department designation specialization subjects");
-    res.json(faculty);
+    console.log(`📝 Found ${faculty.length} active faculty members`);
+    res.json({ data: faculty });
   } catch (error) {
+    console.error('❌ Error fetching faculty list:', error);
     res.status(500).json({ error: error.message });
   }
 };

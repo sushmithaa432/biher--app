@@ -1,297 +1,190 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useState, useEffect } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Image,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import useApi from "../scripts/UseApi";
-
-const users = [
-  { username: "faculty", password: "1234" },
-  { username: "student", password: "4321" },
-];
-
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import axios from "axios";
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, loading, error } = useApi();
-  
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [filteredUsers, setFilteredUsers] = useState<string[]>([]);
-  const [localError, setLocalError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  // Check if already logged in
-  useEffect(() => {
-    const checkAuthStatus = async () => {
-      try {
-        const token = await AsyncStorage.getItem("authToken");
-        const userType = await AsyncStorage.getItem("userType");
-        
-        if (token && userType) {
-          // User is already logged in, redirect to appropriate dashboard
-          if (userType === "faculty") {
-            router.replace("/facultyDashboard");
-          } else if (userType === "student") {
-            router.replace("/studentdashboard/studentDashboard");
-          }
-        }
-      } catch (err) {
-        console.error("Error checking auth status:", err);
-      }
-    };
-
-    checkAuthStatus();
-  }, [router]);
-
-  const handleFocus = () => {
-    setFilteredUsers(users.map((u) => u.username));
-  };
-
-  const handleUsernameChange = (text: string) => {
-    setUsername(text);
-    setLocalError(""); // Clear error on input change
-    if (text.length > 0) {
-      const suggestions = users
-        .map((u) => u.username)
-        .filter((u) => u.toLowerCase().startsWith(text.toLowerCase()));
-      setFilteredUsers(suggestions);
-    } else {
-      setFilteredUsers(users.map((u) => u.username));
-    }
-  };
-
-  const selectSuggestion = (name: string) => {
-    setUsername(name);
-    setFilteredUsers([]);
-  };
+  // ✅ Use your backend IP and port
+  const API_URL = "http://172.29.95.215:5000/api/auth/login";
 
   const handleLogin = async () => {
+    if (!username || !password) {
+      Alert.alert("Missing Fields", "Please enter both username and password");
+      return;
+    }
     try {
-      setLocalError("");
+      setLoading(true);
 
-      // Validation
-      if (!username.trim()) {
-        setLocalError("Please enter username");
-        return;
-      }
+      const response = await axios.post<
+        { token: string; user: { userType: string; username: string } }
+      >(
+        API_URL,
+        { username, password },
+        { timeout: 5000 }
+      );
 
-      if (!password.trim()) {
-        setLocalError("Please enter password");
-        return;
-      }
+      const { token, user } = response.data;
 
-      // Call API
-      const { data, error: apiError } = await login(username, password);
+      // Store login details
+      await AsyncStorage.setItem("authToken", token);
+      await AsyncStorage.setItem("userType", user.userType);
+      await AsyncStorage.setItem("username", user.username);
 
-      if (apiError) {
-        setLocalError(apiError);
-        Alert.alert("Login Failed", apiError);
-        return;
-      }
+      Alert.alert("Login Successful", `Welcome ${user.username}!`);
 
-      if (!data) {
-        setLocalError("Login failed. Please try again.");
-        return;
-      }
-
-      // Login successful
-      const userType = data.user.userType;
-      
-      if (userType === "faculty") {
-        router.replace("/facultyDashboard");
-      } else if (userType === "student") {
+      // Redirect based on user type
+      if (user.userType === "student") {
         router.replace("/studentdashboard/studentDashboard");
+      } else if (user.userType === "faculty") {
+        router.replace("/facultyDashboard");
       } else {
-        setLocalError("Unknown user type");
+        Alert.alert("Error", "Unknown user type.");
       }
     } catch (err: any) {
-      const errorMsg = err.message || "An error occurred during login";
-      setLocalError(errorMsg);
-      Alert.alert("Error", errorMsg);
+      const message =
+        err.response?.data?.error || "Invalid username or password";
+      Alert.alert("Login Failed", message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const displayError = localError || error;
-
   return (
-    <View style={styles.container}>
+
+      <View style={styles.container}>
       <Image
         source={require("../assets/clg_logo_white.jpg")}
         style={styles.logo}
         resizeMode="contain"
       />
 
-      <View style={styles.inputContainer}>
-        {/* Error Message Display */}
-        {displayError && (
-          <View style={styles.errorContainer}>
-            <Text style={styles.errorText}>⚠️ {displayError}</Text>
-          </View>
+      
+      
+      
+      {/* Username Input */}
+      <TextInput
+        placeholder="Username"
+        placeholderTextColor="#888"
+        value={username}
+        onChangeText={setUsername}
+        style={styles.input}
+        autoCapitalize="none"
+      />
+
+      {/* Password Input */}
+      <TextInput
+        placeholder="Password"
+        placeholderTextColor="#888"
+        value={password}
+        onChangeText={setPassword}
+        style={styles.input}
+        secureTextEntry
+      />
+
+      {/* Login Button */}
+      <TouchableOpacity
+        style={[styles.button, loading && styles.buttonDisabled]}
+        onPress={handleLogin}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.buttonText}>Login</Text>
         )}
+      </TouchableOpacity>
 
-        {/* Username Input */}
-        <TextInput
-          style={styles.input}
-          placeholder="Username"
-          placeholderTextColor="#888"
-          value={username}
-          onChangeText={handleUsernameChange}
-          onFocus={handleFocus}
-          editable={!loading}
-        />
-
-        {/* Suggestions Dropdown */}
-        {filteredUsers.length > 0 && (
-          <View style={styles.dropdownContainer}>
-            <FlatList
-              data={filteredUsers}
-              keyExtractor={(item) => item}
-              renderItem={({ item }) => (
-                <TouchableOpacity 
-                  onPress={() => selectSuggestion(item)} 
-                  style={styles.dropdownItem}
-                  disabled={loading}
-                >
-                  <Text style={styles.dropdownText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        )}
-
-        {/* Password Input */}
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#888"
-          secureTextEntry
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            setLocalError("");
-          }}
-          editable={!loading}
-        />
-
-        {/* Login Button */}
-        <TouchableOpacity 
-          style={[styles.button, loading && styles.buttonDisabled]} 
-          onPress={handleLogin}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" size="small" />
-          ) : (
-            <Text style={styles.buttonText}>Login</Text>
-          )}
-        </TouchableOpacity>
-
-        {/* Demo Credentials Info */}
-        <View style={styles.credentialsContainer}>
-          <Text style={styles.credentialsTitle}>Demo Credentials:</Text>
-          <Text style={styles.credentialsText}>👤 Student: student / 4321</Text>
-          <Text style={styles.credentialsText}>👨‍🏫 Faculty: faculty / 1234</Text>
-        </View>
+      {/* Demo Credentials */}
+      <View style={styles.credentials}>
+        <Text style={styles.demoTitle}>Demo Credentials</Text>
+        <Text style={styles.demoText}>🎓 Student → student1 / password123</Text>
+        <Text style={styles.demoText}>👨‍🏫 Faculty → faculty1 / password123</Text>
       </View>
     </View>
   );
 }
 
+// 🎨 Styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-    alignItems: "center",
+    backgroundColor: "#F9FAFB",
     justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   logo: {
-    width: 120,
-    height: 120,
-    marginBottom: 40,
+    width: 110,
+    height: 110,
+    marginBottom: 30,
   },
-  inputContainer: {
-    width: "60%",
-    alignItems: "center",
+  title: {
+    fontSize: 26,
+    fontWeight: "700",
+    color: "#007AFF",
+    marginBottom: 4,
   },
-  errorContainer: {
-    width: "100%",
-    backgroundColor: "#fee",
-    borderColor: "#f88",
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
-  },
-  errorText: {
-    color: "#d00",
-    fontSize: 14,
-    fontWeight: "500",
+  subtitle: {
+    fontSize: 16,
+    color: "#666",
+    marginBottom: 25,
   },
   input: {
-    width: "100%",
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    padding: 15,
-    fontSize: 16,
-    color: "#000",
-    backgroundColor: "#f9f9f9",
-    marginBottom: 12,
-  },
-  dropdownContainer: {
-    position: "absolute",
-    top: 70,
-    width: "100%",
+    width: "85%",
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 8,
-    maxHeight: 120,
-    zIndex: 10,
-  },
-  dropdownItem: {
-    padding: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
-  },
-  dropdownText: {
+    borderColor: "#ddd",
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
     fontSize: 16,
-    color: "#333",
+    marginBottom: 15,
+    elevation: 1,
   },
   button: {
-    width: "100%",
     backgroundColor: "#007AFF",
-    padding: 16,
-    marginTop: 20,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
+    paddingVertical: 14,
+    paddingHorizontal: 70,
+    borderRadius: 10,
+    marginTop: 5,
+    elevation: 3,
   },
   buttonDisabled: {
-    backgroundColor: "#ccc",
-    opacity: 0.6,
+    backgroundColor: "#999",
   },
   buttonText: {
     color: "#fff",
-    fontWeight: "bold",
-    fontSize: 18,
-  },
-  credentialsContainer: {
-    marginTop: 24,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: "#eee",
-    width: "100%",
-  },
-  credentialsTitle: {
-    fontSize: 14,
+    fontSize: 17,
     fontWeight: "600",
-    color: "#666",
-    marginBottom: 8,
   },
-  credentialsText: {
-    fontSize: 13,
-    color: "#888",
-    marginBottom: 4,
+  credentials: {
+    marginTop: 40,
+    alignItems: "center",
+  },
+  demoTitle: {
+    fontWeight: "600",
+    color: "#333",
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  demoText: {
+    color: "#666",
+    fontSize: 14,
+    marginBottom: 3,
   },
 });

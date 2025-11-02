@@ -6,7 +6,7 @@ import { ANNOUNCEMENT_ENDPOINTS, AUTH_ENDPOINTS, FACULTY_ENDPOINTS, FEEDBACK_END
  */
 
 class APIService {
-  private baseURL = "http://localhost:3000/api";
+  private baseURL = "http://172.29.95.215:5000/api";
 
   /**
    * Get Authorization Headers
@@ -86,7 +86,7 @@ class APIService {
   async getStudentBacklogs() {
     return this.fetch(STUDENT_ENDPOINTS.BACKLOGS);
   }
-
+  
   async getSemesterInfo(semester: number) {
     return this.fetch(STUDENT_ENDPOINTS.SEMESTER(semester));
   }

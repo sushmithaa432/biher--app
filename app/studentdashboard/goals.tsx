@@ -72,9 +72,10 @@ export default function WeeklyGoalsProfessional() {
     setStars(newStars);
   }, [dayGoals]);
 
-  // Animate stars
+  // Animate stars safely
   useEffect(() => {
     stars.forEach((s) => {
+      if (!s.scale) return; // safety check
       if (s.completed) {
         Animated.sequence([
           Animated.spring(s.scale, { toValue: 1.6, friction: 3, useNativeDriver: true }),
@@ -122,7 +123,7 @@ export default function WeeklyGoalsProfessional() {
     const updatedGoals = dayGoals.map((g) => (g.id === id ? { ...g, completed: !g.completed } : g));
     setGoals({ ...goals, [dateKey(selectedDate)]: updatedGoals });
 
-    // Update star
+    // Update star animation
     const completedIndex = updatedGoals.findIndex((g) => g.id === id && g.completed);
     if (completedIndex !== -1 && stars[completedIndex]) {
       stars[completedIndex].completed = true;
@@ -179,7 +180,11 @@ export default function WeeklyGoalsProfessional() {
             return (
               <TouchableOpacity
                 key={todayKey}
-                style={[styles.dayTab, isSelected && styles.selectedDay, isToday && { borderColor: "#ff9800", borderWidth: 2 }]}
+                style={[
+                  styles.dayTab,
+                  isSelected && styles.selectedDay,
+                  isToday && { borderColor: "#ff9800", borderWidth: 2 },
+                ]}
                 onPress={() => setSelectedDate(date)}
               >
                 <Text style={[styles.dayText, isSelected && styles.selectedDayText]}>{dayName}</Text>
@@ -197,16 +202,29 @@ export default function WeeklyGoalsProfessional() {
         <View style={styles.progressContainer}>
           <View style={styles.progressBarBackground}>
             <Animated.View style={[styles.progressBarFill, { width: `${(completedCount / totalCount) * 100}%` }]} />
-            {stars.map((s, i) => (
-              <View key={i} style={{ position: "absolute", left: `${s.position * 100}%`, transform: [{ translateX: -12 }], height: "100%", justifyContent: "center" }}>
+            {stars && stars.length > 0 && stars.map((s, i) => (
+              <View
+                key={i}
+                style={{
+                  position: "absolute",
+                  left: `${s.position * 100}%`,
+                  transform: [{ translateX: -12 }],
+                  height: "100%",
+                  justifyContent: "center",
+                }}
+              >
                 <Animated.Text
                   style={{
                     fontSize: 18,
                     color: s.completed ? "gold" : "#bbb",
                     transform: [{ scale: s.scale }],
-                    textShadowColor: s.completed
-                      ? s.glow.interpolate({ inputRange: [0, 1], outputRange: ["gold", "orange"] })
-                      : "transparent",
+                    textShadowColor:
+                      s.completed && s.glow
+                        ? s.glow.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: ["gold", "orange"],
+                          })
+                        : "transparent",
                     textShadowRadius: s.completed ? 10 : 0,
                   }}
                 >
@@ -219,7 +237,12 @@ export default function WeeklyGoalsProfessional() {
 
         {/* Add Goal */}
         <View style={styles.inputRow}>
-          <TextInput style={styles.input} placeholder={`Add goal for ${selectedDate.toDateString()}`} value={newGoal} onChangeText={setNewGoal} />
+          <TextInput
+            style={styles.input}
+            placeholder={`Add goal for ${selectedDate.toDateString()}`}
+            value={newGoal}
+            onChangeText={setNewGoal}
+          />
           <TouchableOpacity style={styles.addBtn} onPress={addGoal}>
             <Text style={styles.addBtnText}>Add</Text>
           </TouchableOpacity>
@@ -232,7 +255,15 @@ export default function WeeklyGoalsProfessional() {
           renderItem={({ item }) => {
             const isEditing = editingId === item.id;
             const renderRightActions = () => (
-              <TouchableOpacity style={styles.deleteBtn} onPress={() => setGoals({ ...goals, [dateKey(selectedDate)]: dayGoals.filter((g) => g.id !== item.id) })}>
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={() =>
+                  setGoals({
+                    ...goals,
+                    [dateKey(selectedDate)]: dayGoals.filter((g) => g.id !== item.id),
+                  })
+                }
+              >
                 <Text style={{ color: "#fff", fontWeight: "bold" }}>Delete</Text>
               </TouchableOpacity>
             );
@@ -245,7 +276,9 @@ export default function WeeklyGoalsProfessional() {
                         style={{ flex: 1, marginRight: 10 }}
                         defaultValue={item.title}
                         onSubmitEditing={(e) => {
-                          const updated = dayGoals.map((g) => (g.id === item.id ? { ...g, title: e.nativeEvent.text } : g));
+                          const updated = dayGoals.map((g) =>
+                            g.id === item.id ? { ...g, title: e.nativeEvent.text } : g
+                          );
                           setGoals({ ...goals, [dateKey(selectedDate)]: updated });
                           stopEditing();
                         }}
@@ -253,10 +286,19 @@ export default function WeeklyGoalsProfessional() {
                       />
                     ) : (
                       <>
-                        <Text style={[styles.goalText, item.completed && { textDecorationLine: "line-through", color: "#555" }]}>{item.title}</Text>
+                        <Text
+                          style={[
+                            styles.goalText,
+                            item.completed && { textDecorationLine: "line-through", color: "#555" },
+                          ]}
+                        >
+                          {item.title}
+                        </Text>
                         <View style={{ flexDirection: "row" }}>
                           <TouchableOpacity onPress={() => toggleComplete(item.id)}>
-                            <Text style={{ fontSize: 18, marginRight: 10 }}>{item.completed ? "✅" : "⬜"}</Text>
+                            <Text style={{ fontSize: 18, marginRight: 10 }}>
+                              {item.completed ? "✅" : "⬜"}
+                            </Text>
                           </TouchableOpacity>
                           <TouchableOpacity onPress={() => startEditing(item.id)}>
                             <Text style={{ fontSize: 18 }}>✏️</Text>
@@ -282,22 +324,17 @@ const styles = StyleSheet.create({
   dayText: { fontWeight: "bold", color: "#000" },
   selectedDayText: { color: "#fff" },
   dateText: { fontSize: 12, color: "#555" },
-
-  progressContainer: { marginBottom: 30, marginTop:15, alignItems: "center", marginHorizontal: 30  },
-  progressBarBackground: { width: "100%", height: 19, backgroundColor: "#ddd", borderRadius: 12, overflow: "hidden", position: "relative", marginHorizontal: 30 },
+  progressContainer: { marginBottom: 30, marginTop: 15, alignItems: "center", marginHorizontal: 30 },
+  progressBarBackground: { width: "100%", height: 19, backgroundColor: "#ddd", borderRadius: 12, overflow: "hidden", position: "relative" },
   progressBarFill: { height: "100%", backgroundColor: "green", borderRadius: 12 },
-
   inputRow: { flexDirection: "row", alignItems: "center", marginBottom: 15 },
-  input: { flex: 1, borderWidth: 1, borderColor: "#ccc", borderRadius: 12, padding: 10, backgroundColor: "#fff" , marginHorizontal: 30},
-  addBtn: { backgroundColor: "#673ab7", padding: 10, borderRadius: 12, marginLeft: 5 , marginHorizontal: 30},
-  addBtnText: { color: "#fff", fontWeight: "bold", marginHorizontal: 30 },
-
+  input: { flex: 1, borderWidth: 1, borderColor: "#ccc", borderRadius: 12, padding: 10, backgroundColor: "#fff", marginHorizontal: 30 },
+  addBtn: { backgroundColor: "#673ab7", padding: 10, borderRadius: 12, marginLeft: 5, marginHorizontal: 30 },
+  addBtnText: { color: "#fff", fontWeight: "bold" },
   goalCard: { backgroundColor: "#fff", padding: 12, borderRadius: 12, marginVertical: 6, elevation: 2, marginHorizontal: 30 },
-  goalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginHorizontal: 30 },
-  goalText: { fontSize: 16, fontWeight: "500", marginHorizontal: 30 },
-  deleteBtn: { backgroundColor: "tomato", justifyContent: "center", alignItems: "center", width: 80, borderRadius: 15, marginVertical: 6, marginHorizontal: 30},
-
-  confettiOverlay: { position: "absolute", top: 0, left: 0, width: 1500, height: 1000, zIndex: 999, marginHorizontal: 30 },
-
-  motivateText: { fontSize: 16, fontWeight: "bold", color: "#673ab7", marginBottom: 10, marginTop: 20, marginHorizontal: 30},
+  goalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  goalText: { fontSize: 16, fontWeight: "500" },
+  deleteBtn: { backgroundColor: "tomato", justifyContent: "center", alignItems: "center", width: 80, borderRadius: 15 },
+  confettiOverlay: { position: "absolute", top: 0, left: 0, width: screenWidth, height: screenHeight, zIndex: 999 },
+  motivateText: { fontSize: 16, fontWeight: "bold", color: "#673ab7", marginBottom: 10, marginTop: 20, textAlign: "center" },
 });

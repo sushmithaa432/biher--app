@@ -1,6 +1,7 @@
-import React, { Animated, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useRef, useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View, Animated } from "react-native";
 import Sidebar from "../../components/Sidebar";
+
 
 // Import your dashboard pages
 import Announcements from "./announcements";
@@ -13,9 +14,9 @@ import Overall from "./overallPerformance";
 import StudyMaterials from "./studyMaterials";
 
 const semesters = [
-  { sem: "Sem 1" },
-  { sem: "Sem 2" },
-  { sem: "Sem 3" },
+  { sem: "Sem 1", cgpa: 8.5 },
+  { sem: "Sem 2", cgpa: 8.7 },
+  { sem: "Sem 3", cgpa: 9.0 },
 ];
 
 const StudentDashboard = () => {
@@ -23,6 +24,11 @@ const StudentDashboard = () => {
   const [selectedSem, setSelectedSem] = useState<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const slideAnim = useRef(new Animated.Value(-250)).current;
+  const mockStudentInfo = {
+    name: "John Doe",
+    rollNo: "12345",
+    department: "Computer Science"
+  };
 
   const toggleSidebar = () => {
     Animated.timing(slideAnim, {
@@ -34,14 +40,14 @@ const StudentDashboard = () => {
   };
 
   const handleLogout = () => {
-    console.log("Logout clicked");
+    // Add logout logic here
   };
 
   const renderContent = () => {
     switch (sidebarOption) {
-      case "Home": return <Home  />;
+      case "Home": return <Home studentInfo={mockStudentInfo} />;
       case "Credits": return <Credits />;
-      case "Overall": return <Overall />;
+      case "Overall": return <Overall semesters={semesters} />;
       case "Backlogs": return <Backlogs />;
       case "Announcements": return <Announcements />;
       case "StudyMaterials": return <StudyMaterials />;

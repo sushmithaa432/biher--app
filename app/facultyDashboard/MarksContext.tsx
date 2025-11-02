@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect } from "react";
+import useApi from "../../scripts/UseApi";
 
 // Define the shape of context
 interface Student {

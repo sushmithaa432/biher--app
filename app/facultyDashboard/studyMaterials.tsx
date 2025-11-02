@@ -1,493 +1,488 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Modal,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ScrollView,
 } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from "@expo/vector-icons";
 import useApi from "../../scripts/UseApi";
 
-export default function FacultyStudyMaterials() {
-  const {
-    getMaterialsBySubject,
-    uploadStudyMaterial,
-    updateStudyMaterial,
-    deleteStudyMaterial,
-    loading,
-    error,
-  } = useApi();
+interface Material {
+  id: string;
+  subject: string;
+  folder: string;
+  title: string;
+  link?: string;
+  fileName?: string;
+}
 
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    subject: "",
-    category: "Notes",
-    folder: "General",
-    semester: 4,
-    link: "",
-    fileUrl: "https://example.com/file.pdf",
-  });
+const SUBJECTS = [
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Computer Science",
+  "Biology",
+  "English",
+  "History",
+  "Economics",
+  "Electronics",
+  "Mechanical Engineering",
+  "Electrical Engineering",
+  "Civil Engineering",
+  "Statistics",
+  "Environmental Science",
+  "Psychology",
+];
 
-  const categories = ["Notes", "Books", "Videos", "Practice", "Solutions", "Other"];
-  const folders = ["General", "CSE", "ECE", "Mechanical", "Civil"];
-  const semesters = [1, 2, 3, 4, 5, 6, 7, 8];
+export default function StudyMaterials() {
+  const api = useApi();
+  const [uploadSubject, setUploadSubject] = useState("");
+  const [folder, setFolder] = useState("");
+  const [folders, setFolders] = useState<string[]>([]);
+  const [showFolderDropdown, setShowFolderDropdown] = useState(false);
+  const [title, setTitle] = useState("");
+  const [link, setLink] = useState("");
+  const [file, setFile] = useState<any>(null);
+  const [ackMessage, setAckMessage] = useState("");
+  const [materials, setMaterials] = useState<Material[]>([]);
+  const [selectedViewSubject, setSelectedViewSubject] = useState<string>("");
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    fetchMaterials();
-  }, []);
-
-  const fetchMaterials = async () => {
-    const { data } = await getMaterialsBySubject("All");
-    if (data) {
-      setMaterials(Array.isArray(data) ? data : []);
+  const pickFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({});
+      if (!result.canceled) setFile(result.assets[0]);
+    } catch (err) {
+      console.log(err);
+      Alert.alert("Error picking file");
     }
   };
 
-  const handleCreate = async () => {
-    if (!form.title || !form.subject) {
-      Alert.alert("Error", "Title and Subject are required");
+  const uploadMaterial = async () => {
+    if (!uploadSubject || !title) {
+      Alert.alert("Please select subject and enter title");
       return;
     }
 
-    const { error: apiError } = await uploadStudyMaterial(form);
-    if (apiError) {
-      Alert.alert("Error", apiError);
-    } else {
-      Alert.alert("Success", "Study material created!");
-      resetForm();
-      fetchMaterials();
+    const selectedFolder = folder.trim() || "General";
+    setLoading(true);
+
+    try {
+      const materialData = {
+        subject: uploadSubject,
+        folder: selectedFolder,
+        title,
+        description: "",
+        category: "Notes",
+        link: link || undefined,
+        fileName: file?.name,
+        fileUrl: file?.uri,
+      };
+
+      const res = await api.uploadStudyMaterial(materialData);
+      
+      if (res.data) {
+        setAckMessage("✅ Material uploaded successfully!");
+        setTitle("");
+        setLink("");
+        setFile(null);
+        setShowFolderDropdown(false);
+
+        if (selectedFolder !== "General" && !folders.includes(selectedFolder)) {
+          setFolders([...folders, selectedFolder]);
+        }
+
+        // Refresh materials list
+        fetchMaterials();
+      } else {
+        Alert.alert("Error", res.error || "Failed to upload material");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Failed to upload material");
+    } finally {
+      setLoading(false);
+      setTimeout(() => setAckMessage(""), 3000);
     }
   };
 
-  const handleUpdate = async () => {
-    if (!editingId) return;
-    const { error: apiError } = await updateStudyMaterial(editingId, form);
-    if (apiError) {
-      Alert.alert("Error", apiError);
-    } else {
-      Alert.alert("Success", "Study material updated!");
-      resetForm();
-      fetchMaterials();
+  const fetchMaterials = async () => {
+    try {
+      const res = await api.getStudyMaterials();
+      if (res.data) {
+        setMaterials(res.data as any[]);
+      }
+    } catch (error) {
+      console.error("Error fetching materials:", error);
     }
   };
 
-  const handleDelete = (id: string) => {
-    Alert.alert("Delete Material", "Are you sure you want to delete this material?", [
-      { text: "Cancel" },
-      {
-        text: "Delete",
-        onPress: async () => {
-          const { error: apiError } = await deleteStudyMaterial(id);
-          if (apiError) {
-            Alert.alert("Error", apiError);
-          } else {
-            Alert.alert("Success", "Material deleted!");
-            fetchMaterials();
-          }
-        },
-        style: "destructive",
-      },
-    ]);
-  };
+  React.useEffect(() => {
+    fetchMaterials();
+  }, []);
 
-  const resetForm = () => {
-    setForm({
-      title: "",
-      description: "",
-      subject: "",
-      category: "Notes",
-      folder: "General",
-      semester: 4,
-      link: "",
-      fileUrl: "https://example.com/file.pdf",
-    });
-    setEditingId(null);
-    setShowModal(false);
-  };
+  const filteredFolders = folders.filter((f) =>
+    f.toLowerCase().includes(folder.toLowerCase())
+  );
 
-  const handleEdit = (material: any) => {
-    setEditingId(material._id);
-    setForm({
-      title: material.title,
-      description: material.description || "",
-      subject: material.subject,
-      category: material.category,
-      folder: material.folder,
-      semester: material.semester || 4,
-      link: material.link || "",
-      fileUrl: material.fileUrl,
-    });
-    setShowModal(true);
-  };
+  const sidebarSubjects = Array.from(
+    new Set([...SUBJECTS.slice(0, 6), ...materials.map((m) => m.subject)])
+  );
 
-  if (loading && materials.length === 0) {
-    return (
-      <View style={[styles.container, styles.centerContent]}>
-        <ActivityIndicator size="large" color="#0758af" />
-      </View>
-    );
-  }
+  const allFolders = ["General", ...folders];
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>📚 Study Materials</Text>
-        <TouchableOpacity
-          onPress={() => {
-            resetForm();
-            setShowModal(true);
-          }}
-          style={styles.createBtn}
-        >
-          <Ionicons name="add-circle" size={24} color="#fff" />
-        </TouchableOpacity>
-      </View>
+    <View style={styles.screen}>
+      {/* ============ Upload Section ============ */}
+      <View style={styles.container}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
+          <MaterialCommunityIcons name="upload" size={22} color="#004aad" />
+          <Text style={[styles.header, { marginLeft: 8 }]}>Upload Study Materials</Text>
+        </View>
 
-      {/* Materials List */}
-      <FlatList
-        data={materials}
-        renderItem={({ item }) => (
-          <View style={styles.materialCard}>
-            {/* Card Header */}
-            <View style={styles.cardHeader}>
-              <View style={styles.iconContainer}>
-                <Ionicons
-                  name={
-                    item.category === "Videos"
-                      ? "play-circle"
-                      : item.category === "Books"
-                      ? "book"
-                      : item.category === "Practice"
-                      ? "pencil"
-                      : "document"
-                  }
-                  size={28}
-                  color="#0758af"
-                />
-              </View>
-              <View style={styles.titleContainer}>
-                <Text style={styles.materialTitle} numberOfLines={2}>
-                  {item.title}
+        {/* Subject Selection */}
+        <Text style={styles.label}>Select Subject</Text>
+        <View style={styles.subjectContainer}>
+          {SUBJECTS.slice(0, 6).map((subj) => (
+            <TouchableOpacity
+              key={subj}
+              onPress={() => setUploadSubject(subj)}
+              style={[
+                styles.subjectBlock,
+                uploadSubject === subj && { backgroundColor: "#004aad" },
+              ]}
+            >
+              <Text
+                style={{
+                  color: uploadSubject === subj ? "#fff" : "#004aad",
+                  fontWeight: "bold",
+                }}
+              >
+                {subj}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Folder Input */}
+        <Text style={styles.label}>Folder</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Select or create folder (default: General)"
+          value={folder}
+          onChangeText={(text) => setFolder(text)}
+          onFocus={() => setShowFolderDropdown(true)}
+        />
+        {showFolderDropdown && (
+          <View style={styles.suggestionContainer}>
+            {filteredFolders.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => {
+                  setFolder(f);
+                  setShowFolderDropdown(false);
+                }}
+                style={styles.suggestionItem}
+              >
+                <Text>{f}</Text>
+              </TouchableOpacity>
+            ))}
+            {folder && !folders.includes(folder) && (
+              <TouchableOpacity
+                onPress={() => {
+                  setFolders([...folders, folder]);
+                  setShowFolderDropdown(false);
+                  Alert.alert(`Folder "${folder}" created`);
+                }}
+                style={[styles.suggestionItem, { backgroundColor: "#eaf2ff" }]}
+              >
+                <Text style={{ color: "#004aad" }}>
+                  <Ionicons name="add-circle-outline" size={16} color="#004aad" /> Create
+                  folder "{folder}"
                 </Text>
-                <Text style={styles.category}>{item.category} • {item.folder}</Text>
-              </View>
-            </View>
-
-            {/* Description */}
-            {item.description && (
-              <Text style={styles.description}>{item.description}</Text>
+              </TouchableOpacity>
             )}
-
-            {/* Details */}
-            <View style={styles.details}>
-              <View style={styles.detailItem}>
-                <Text style={styles.detailLabel}>Subject:</Text>
-                <Text style={styles.detailValue}>{item.subject}</Text>
-              </View>
-              <View style={styles.detailItem}>
-                <Text style={styles.detailLabel}>Sem:</Text>
-                <Text style={styles.detailValue}>{item.semester}</Text>
-              </View>
-            </View>
-
-            {/* Stats */}
-            <View style={styles.stats}>
-              <View style={styles.stat}>
-                <Ionicons name="eye" size={16} color="#666" />
-                <Text style={styles.statText}>{item.views || 0} Views</Text>
-              </View>
-              <View style={styles.stat}>
-                <Ionicons name="download" size={16} color="#666" />
-                <Text style={styles.statText}>{item.downloads || 0} Downloads</Text>
-              </View>
-            </View>
-
-            {/* Actions */}
-            <View style={styles.actions}>
-              <TouchableOpacity
-                onPress={() => handleEdit(item)}
-                style={[styles.actionBtn, styles.editBtn]}
-              >
-                <Ionicons name="pencil" size={16} color="#fff" />
-                <Text style={styles.actionText}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => handleDelete(item._id)}
-                style={[styles.actionBtn, styles.deleteBtn]}
-              >
-                <Ionicons name="trash" size={16} color="#fff" />
-                <Text style={styles.actionText}>Delete</Text>
-              </TouchableOpacity>
-            </View>
           </View>
         )}
-        keyExtractor={(item) => item._id}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Ionicons name="document-outline" size={48} color="#999" />
-            <Text style={styles.emptyText}>No study materials yet</Text>
-            <Text style={styles.emptySubtext}>Tap + to create your first material</Text>
+
+        {/* Title Input */}
+        <Text style={styles.label}>Title</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter title"
+          value={title}
+          onChangeText={setTitle}
+        />
+
+        {/* Link Input */}
+        <Text style={styles.label}>Link (optional)</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter link"
+          value={link}
+          onChangeText={setLink}
+        />
+
+        {/* File Picker */}
+        <Text style={styles.label}>File</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Pick a file"
+          value={file?.name || ""}
+          editable={false}
+        />
+        <TouchableOpacity style={styles.fileButton} onPress={pickFile}>
+          <Ionicons name="document-attach-outline" size={18} color="#fff" />
+          <Text style={styles.fileButtonText}> Select File</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.uploadButton} onPress={uploadMaterial}>
+          <MaterialCommunityIcons name="cloud-upload-outline" size={20} color="#fff" />
+          <Text style={styles.uploadButtonText}> Upload Material</Text>
+        </TouchableOpacity>
+
+        {ackMessage ? (
+          <View style={styles.ackContainer}>
+            <Text style={styles.ackText}>{ackMessage}</Text>
           </View>
-        }
-      />
+        ) : null}
+      </View>
 
-      {/* Modal */}
-      <Modal visible={showModal} animationType="slide">
-        <ScrollView style={styles.modalContainer}>
-          {/* Modal Header */}
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
-              {editingId ? "Edit Material" : "Create Material"}
-            </Text>
-            <TouchableOpacity onPress={resetForm}>
-              <Ionicons name="close" size={28} color="#0758af" />
-            </TouchableOpacity>
-          </View>
+      {/* ============ Floating View Section ============ */}
+      <View style={styles.viewSection}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <FontAwesome5 name="folder-open" size={20} color="#004aad" />
+          <Text style={[styles.header, { marginLeft: 8 }]}>View Uploaded Materials</Text>
+        </View>
 
-          {/* Form Fields */}
-          <View style={styles.form}>
-            {/* Title */}
-            <Text style={styles.label}>Title *</Text>
-            <TextInput
-              placeholder="e.g., Data Structures Fundamentals"
-              value={form.title}
-              onChangeText={(text) => setForm({ ...form, title: text })}
-              style={styles.input}
-            />
-
-            {/* Subject */}
-            <Text style={styles.label}>Subject *</Text>
-            <TextInput
-              placeholder="e.g., Data Structures"
-              value={form.subject}
-              onChangeText={(text) => setForm({ ...form, subject: text })}
-              style={styles.input}
-            />
-
-            {/* Description */}
-            <Text style={styles.label}>Description</Text>
-            <TextInput
-              placeholder="Describe the material..."
-              value={form.description}
-              onChangeText={(text) => setForm({ ...form, description: text })}
-              multiline
-              numberOfLines={3}
-              style={[styles.input, styles.textarea]}
-            />
-
-            {/* Category */}
-            <Text style={styles.label}>Category</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.optionsScroll}>
-              {categories.map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => setForm({ ...form, category: cat })}
-                  style={[
-                    styles.option,
-                    form.category === cat && styles.optionSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      form.category === cat && styles.optionTextSelected,
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Folder */}
-            <Text style={styles.label}>Folder/Department</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.optionsScroll}>
-              {folders.map((folder) => (
-                <TouchableOpacity
-                  key={folder}
-                  onPress={() => setForm({ ...form, folder })}
-                  style={[
-                    styles.option,
-                    form.folder === folder && styles.optionSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      form.folder === folder && styles.optionTextSelected,
-                    ]}
-                  >
-                    {folder}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Semester */}
-            <Text style={styles.label}>Semester</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.optionsScroll}>
-              {semesters.map((sem) => (
-                <TouchableOpacity
-                  key={sem}
-                  onPress={() => setForm({ ...form, semester: sem })}
-                  style={[
-                    styles.option,
-                    form.semester === sem && styles.optionSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.optionText,
-                      form.semester === sem && styles.optionTextSelected,
-                    ]}
-                  >
-                    {sem}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Link (Optional) */}
-            <Text style={styles.label}>External Link (Optional)</Text>
-            <TextInput
-              placeholder="e.g., https://drive.google.com/..."
-              value={form.link}
-              onChangeText={(text) => setForm({ ...form, link: text })}
-              style={styles.input}
-            />
-
-            {/* File URL */}
-            <Text style={styles.label}>File URL</Text>
-            <TextInput
-              placeholder="File download URL"
-              value={form.fileUrl}
-              onChangeText={(text) => setForm({ ...form, fileUrl: text })}
-              style={styles.input}
-            />
-
-            {/* Action Buttons */}
-            <View style={styles.buttonGroup}>
+        <View style={{ flexDirection: "row", marginTop: 10 }}>
+          {/* Sidebar */}
+          <View style={styles.sidebar}>
+            {sidebarSubjects.slice(0, 6).map((subj) => (
               <TouchableOpacity
-                onPress={editingId ? handleUpdate : handleCreate}
-                style={styles.primaryBtn}
+                key={subj}
+                onPress={() => setSelectedViewSubject(subj)}
+                style={[
+                  styles.subjectBlock,
+                  selectedViewSubject === subj && { backgroundColor: "#004aad" },
+                ]}
               >
-                <Text style={styles.primaryBtnText}>
-                  {editingId ? "Update" : "Create"}
+                <Text
+                  style={{
+                    color: selectedViewSubject === subj ? "#fff" : "#004aad",
+                    fontWeight: "bold",
+                  }}
+                >
+                  {subj}
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={resetForm} style={styles.secondaryBtn}>
-                <Text style={styles.secondaryBtnText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
+            ))}
           </View>
-        </ScrollView>
-      </Modal>
+
+          {/* Material Display Area */}
+          <ScrollView style={{ flex: 1, paddingHorizontal: 10 }}>
+            {!selectedViewSubject ? (
+              <Text
+                style={{
+                  textAlign: "center",
+                  marginTop: 20,
+                  fontStyle: "italic",
+                  color: "#555",
+                }}
+              >
+                Select a subject to proceed
+              </Text>
+            ) : (() => {
+              const subjectMaterials = materials.filter(
+                (m) => m.subject === selectedViewSubject
+              );
+              if (subjectMaterials.length === 0) {
+                return (
+                  <Text
+                    style={{
+                      textAlign: "center",
+                      marginTop: 10,
+                      color: "#444",
+                    }}
+                  >
+                    No materials uploaded for {selectedViewSubject}
+                  </Text>
+                );
+              }
+
+              return allFolders.map((f) => {
+                const folderMaterials = subjectMaterials.filter(
+                  (m) => m.folder === f
+                );
+                if (folderMaterials.length === 0) return null;
+
+                return (
+                  <View key={f} style={{ marginBottom: 15 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                      <Ionicons name="folder-open-outline" size={18} color="#004aad" />
+                      <Text style={[styles.folderHeader, { marginLeft: 5 }]}>{f}</Text>
+                    </View>
+                    {folderMaterials.map((item) => (
+                      <View key={item.id} style={styles.materialItem}>
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                          <Ionicons name="document-text-outline" size={16} color="#003580" />
+                          <Text style={styles.materialText}> {item.title}</Text>
+                        </View>
+                        {item.link ? (
+                          <View style={{ flexDirection: "row", alignItems: "center" }}>
+                            <Ionicons name="link-outline" size={16} color="#004aad" />
+                            <Text style={styles.linkText}> {item.link}</Text>
+                          </View>
+                        ) : null}
+                        {item.fileName ? (
+                          <View style={{ flexDirection: "row", alignItems: "center" }}>
+                            <MaterialCommunityIcons
+                              name="file-outline"
+                              size={16}
+                              color="#555"
+                            />
+                            <Text style={{ color: "#555" }}> {item.fileName}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                );
+              });
+            })()}
+          </ScrollView>
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f5f7fb" },
-  centerContent: { justifyContent: "center", alignItems: "center" },
-
+  screen: {
+    flex: 1,
+    backgroundColor: "#f2f6ff",
+    padding: 10,
+  },
+  container: {
+    margin: 10,
+    padding: 20,
+    backgroundColor: "#e0ebff",
+    borderRadius: 10,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 3,
+  },
   header: {
+    fontWeight: "bold",
+    fontSize: 18,
+    color: "#004aad",
+  },
+  label: { fontWeight: "bold", color: "#003580", marginTop: 10 },
+  subjectContainer: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    flexWrap: "wrap",
+    marginTop: 10,
   },
-  headerTitle: { fontSize: 20, fontWeight: "bold", color: "#0758af" },
-  createBtn: {
-    backgroundColor: "#0758af",
-    borderRadius: 50,
-    padding: 8,
-  },
-
-  listContent: { padding: 12 },
-  materialCard: {
-    backgroundColor: "#fff",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    elevation: 2,
-  },
-
-  cardHeader: { flexDirection: "row", marginBottom: 12, gap: 12 },
-  iconContainer: {
-    width: 50,
-    height: 50,
+  subjectBlock: {
+    padding: 10,
+    margin: 5,
+    backgroundColor: "#f2f6ff",
     borderRadius: 8,
-    backgroundColor: "#f0f8ff",
-    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#004aad",
     alignItems: "center",
   },
-  titleContainer: { flex: 1, justifyContent: "center" },
-  materialTitle: { fontSize: 15, fontWeight: "bold", color: "#333", marginBottom: 4 },
-  category: { fontSize: 12, color: "#999" },
-
-  description: { fontSize: 13, color: "#666", lineHeight: 18, marginBottom: 10 },
-
-  details: { flexDirection: "row", gap: 16, marginBottom: 10 },
-  detailItem: { flex: 1 },
-  detailLabel: { fontSize: 11, color: "#999", fontWeight: "600" },
-  detailValue: { fontSize: 13, color: "#333", fontWeight: "500", marginTop: 2 },
-
-  stats: { flexDirection: "row", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#eee", marginBottom: 10 },
-  stat: { flexDirection: "row", alignItems: "center", gap: 6 },
-  statText: { fontSize: 12, color: "#666" },
-
-  actions: { flexDirection: "row", gap: 8 },
-  actionBtn: { flex: 1, paddingVertical: 8, borderRadius: 6, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  editBtn: { backgroundColor: "#2563eb" },
-  deleteBtn: { backgroundColor: "#e74c3c" },
-  actionText: { color: "#fff", fontWeight: "600", fontSize: 12 },
-
-  emptyContainer: { justifyContent: "center", alignItems: "center", paddingVertical: 80 },
-  emptyText: { fontSize: 16, color: "#999", marginTop: 12, fontWeight: "600" },
-  emptySubtext: { fontSize: 13, color: "#bbb", marginTop: 4 },
-
-  modalContainer: { flex: 1, backgroundColor: "#fff" },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+  input: {
+    borderWidth: 1,
+    borderColor: "#aac4ff",
+    padding: 8,
+    borderRadius: 5,
+    marginTop: 5,
+    backgroundColor: "#fff",
+  },
+  suggestionContainer: {
+    borderWidth: 1,
+    borderColor: "#aac4ff",
+    borderTopWidth: 0,
+    borderRadius: 5,
+    marginTop: -5,
+    backgroundColor: "#fff",
+    zIndex: 100,
+  },
+  suggestionItem: {
+    padding: 8,
     borderBottomWidth: 1,
     borderBottomColor: "#eee",
   },
-  modalTitle: { fontSize: 20, fontWeight: "bold", color: "#0758af" },
-
-  form: { padding: 16 },
-  label: { fontSize: 14, fontWeight: "600", color: "#333", marginTop: 14, marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: "#ddd", borderRadius: 8, padding: 12, fontSize: 14, marginBottom: 4 },
-  textarea: { minHeight: 80, textAlignVertical: "top" },
-
-  optionsScroll: { marginBottom: 12 },
-  option: { paddingHorizontal: 12, paddingVertical: 6, marginRight: 8, borderRadius: 16, backgroundColor: "#e0e0e0", borderWidth: 1, borderColor: "#ddd" },
-  optionSelected: { backgroundColor: "#0758af", borderColor: "#0758af" },
-  optionText: { fontSize: 12, fontWeight: "600", color: "#333" },
-  optionTextSelected: { color: "#fff" },
-
-  buttonGroup: { gap: 12, marginTop: 24, marginBottom: 40 },
-  primaryBtn: { backgroundColor: "#0758af", padding: 14, borderRadius: 8, alignItems: "center" },
-  primaryBtnText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
-  secondaryBtn: { backgroundColor: "#e0e0e0", padding: 14, borderRadius: 8, alignItems: "center" },
-  secondaryBtnText: { color: "#333", fontWeight: "600", fontSize: 16 },
+  fileButton: {
+    backgroundColor: "#004aad",
+    padding: 10,
+    marginTop: 10,
+    borderRadius: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fileButtonText: { color: "#fff", textAlign: "center", fontWeight: "bold" },
+  uploadButton: {
+    backgroundColor: "#2ecc71",
+    padding: 12,
+    marginTop: 15,
+    borderRadius: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  uploadButtonText: {
+    color: "#fff",
+    textAlign: "center",
+    fontWeight: "bold",
+    marginLeft: 6,
+  },
+  ackContainer: {
+    backgroundColor: "#eaffea",
+    padding: 10,
+    borderRadius: 5,
+    marginTop: 10,
+  },
+  ackText: {
+    color: "#006400",
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  viewSection: {
+    marginTop: 15,
+    padding: 20,
+    backgroundColor: "#ffffff",
+    borderRadius: 12,
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+  },
+  sidebar: {
+    width: 150,
+    marginRight: 15,
+  },
+  folderHeader: {
+    fontWeight: "bold",
+    fontSize: 16,
+    color: "#004aad",
+    marginBottom: 5,
+  },
+  materialItem: {
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "#d9e4ff",
+    borderRadius: 5,
+    marginBottom: 5,
+    backgroundColor: "#f8faff",
+  },
+  materialText: { fontWeight: "bold", color: "#003580" },
+  linkText: { color: "#004aad" },
 });
